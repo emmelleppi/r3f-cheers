@@ -57,9 +57,12 @@ export class PhysicsWorld {
         RAPIER.ColliderDesc.cuboid(w, h, d).setTranslation(x, y, z).setFriction(0.6).setRestitution(0.25),
       );
     plane(0, -FLOOR_THICKNESS, 0, 200, FLOOR_THICKNESS, 200);
-    plane(0, 0, -24, 200, 200, 10);
-    plane(0, 0, 20, 200, 200, 10);
     this.walls = [plane(-40, 0, 0, 10, 200, 200), plane(40, 0, 0, 10, 200, 200)];
+    // Slippery, so the bottle does not stay propped up against the edge of the screen.
+    for (const wall of [plane(0, 0, -24, 200, 200, 10), plane(0, 0, 20, 200, 200, 10), ...this.walls]) {
+      wall.setFriction(0);
+      wall.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
+    }
 
     this.bottle = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()

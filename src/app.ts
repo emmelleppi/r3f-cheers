@@ -5,6 +5,7 @@ import { params } from './core/params';
 import { createPipeline } from './core/post';
 import { Bubbles } from './effects/bubbles';
 import { Caustics } from './effects/caustics';
+import { Condensation } from './effects/condensation';
 import { createParticleView } from './fluid/debug';
 import { LiquidProbe } from './fluid/probe';
 import { FluidSolver } from './fluid/solver';
@@ -29,6 +30,7 @@ export class App {
   readonly optics: BottleOptics;
   readonly caustics: Caustics;
   readonly bubbles: Bubbles;
+  readonly condensation: Condensation;
   /** Frames can be stepped by hand in tests. */
   paused = false;
 
@@ -38,7 +40,11 @@ export class App {
   /** The inside of the bottle is traced on its own, so the outer surface can blur and bend it. */
   private readonly interior = new THREE.Group();
   private readonly interiorScene = new THREE.Scene();
-  private readonly interiorTarget = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType });
+  private readonly interiorTarget = new THREE.RenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+  });
   private fizz = 0;
   private time = 0;
   private last = 0;
@@ -66,6 +72,7 @@ export class App {
     this.probe = new LiquidProbe(renderer, this.solver);
     this.surface = new LiquidSurface(renderer, this.solver);
     this.bubbles = new Bubbles(renderer, this.solver, this.surface);
+    this.condensation = new Condensation(renderer, this.solver, this.surface);
     this.optics = new BottleOptics(this.surface, this.bubbles.grid);
     this.caustics = new Caustics(renderer, this.optics);
 
@@ -79,7 +86,7 @@ export class App {
     this.interior.add(new THREE.Mesh(part('Glass'), traced), new THREE.Mesh(part('Lettering'), traced));
     this.interiorScene.add(this.interior);
 
-    const glass = createGlassMaterial(this.interiorTarget.texture);
+    const glass = createGlassMaterial(this.interiorTarget.texture, this.condensation);
     const meshes = [
       new THREE.Mesh(part('Glass'), glass),
       new THREE.Mesh(part('Lettering'), glass),
@@ -127,6 +134,7 @@ export class App {
     for (let i = 0; i < steps; i++) this.step();
     this.surface.update();
     this.bubbles.update(delta);
+    this.condensation.update(delta);
     void this.probe.update().then((ready) => {
       if (ready) this.physics.setLiquid(this.probe.volume * 1.01, this.probe.center);
     });
@@ -144,6 +152,7 @@ export class App {
 
   render(): void {
     this.cap.color.set(params.capColor);
+    this.condensation.amount.value = params.condensation;
     this.bubbles.amount.value = params.bubbles;
     this.solver.foamAmount.value = params.foam;
     setAbsorption(this.optics.glassAbsorption.value, params.glassColor, 0.9);
@@ -154,6 +163,7 @@ export class App {
 
     this.caustics.update(this.bottle);
     this.renderer.setRenderTarget(this.interiorTarget);
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.render(this.interiorScene, this.camera);
     this.renderer.setRenderTarget(null);
     this.pipeline.render();

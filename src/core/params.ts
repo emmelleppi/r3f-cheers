@@ -5,6 +5,7 @@ export const params = {
   capColor: '#d9a520',
   bubbles: 1,
   foam: 1,
+  condensation: 1,
 };
 
 export type Params = typeof params;
