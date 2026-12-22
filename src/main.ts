@@ -3,6 +3,7 @@ import { createGui } from './core/gui';
 import { createRenderer } from './core/renderer';
 
 function showMessage(text: string): void {
+  document.querySelector('#loader')?.remove();
   const element = document.querySelector<HTMLElement>('#message')!;
   element.textContent = text;
   element.hidden = false;
@@ -22,6 +23,10 @@ async function main(): Promise<void> {
   createGui();
   if (import.meta.env.DEV) Object.assign(window, { app });
   await renderer.setAnimationLoop((time) => app.frame(time));
+  await app.ready;
+  const loader = document.querySelector<HTMLElement>('#loader')!;
+  loader.classList.add('done');
+  loader.addEventListener('transitionend', () => loader.remove());
 }
 
 main().catch((error: unknown) => {

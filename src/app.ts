@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mix, screenUV, smoothstep, vec3 } from 'three/tsl';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { params } from './core/params';
 import { AdaptiveResolution, currentQuality } from './core/quality';
@@ -20,11 +21,22 @@ import { createFloor, type Behind } from './scene/floor';
 import { createStudioEnvironment } from './scene/studio';
 
 const MAX_STEPS = 4;
+/** Height of the liquid in the bottle, cm. */
+const LEVEL = 12;
+
+/** Normals are stored in single bytes, in a layout that WebGPU does not read directly. */
+function unpack(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const packed = geometry.getAttribute('normal');
+  const normals = new Float32Array(packed.count * 3);
+  for (let i = 0; i < packed.count; i++) normals.set([packed.getX(i), packed.getY(i), packed.getZ(i)], i * 3);
+  return geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+}
 
 export class App {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(30, 1, 10, 200);
   readonly bottle = new THREE.Group();
+  readonly physics = new PhysicsWorld();
   readonly solver: FluidSolver;
   readonly probe: LiquidProbe;
   readonly surface: LiquidSurface;
@@ -47,32 +59,34 @@ export class App {
     minFilter: THREE.LinearMipmapLinearFilter,
   });
   private readonly quality = currentQuality();
-  private readonly resolution = new AdaptiveResolution();
+  private readonly resolution = new AdaptiveResolution(this.quality);
   private readonly size = { width: 1, height: 1 };
+  /** Resolves once the first frames are on screen, with every shader compiled. */
+  readonly ready: Promise<void>;
+  private started: () => void = () => {};
+  private frames = 0;
   private fizz = 0;
   private time = 0;
   private last = 0;
 
   static async create(renderer: THREE.WebGPURenderer): Promise<App> {
-    const [image, model, physics] = await Promise.all([
+    const [image, model] = await Promise.all([
       new THREE.TextureLoader().loadAsync('./bg.jpg'),
-      new GLTFLoader().loadAsync('./bottle.glb'),
-      PhysicsWorld.create(),
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./bottle.glb'),
     ]);
-    return new App(renderer, image, model.scene, physics);
+    return new App(renderer, image, model.scene);
   }
 
   private constructor(
     readonly renderer: THREE.WebGPURenderer,
     image: THREE.Texture,
     model: THREE.Group,
-    readonly physics: PhysicsWorld,
   ) {
     this.backdrop = new Backdrop(image);
     this.scene.backgroundNode = this.backdrop.color(screenUV);
     this.scene.environment = createStudioEnvironment(renderer);
 
-    this.solver = new FluidSolver(renderer, { level: 12, ...this.quality });
+    this.solver = new FluidSolver(renderer, { level: LEVEL, ...this.quality });
     this.probe = new LiquidProbe(renderer, this.solver);
     this.surface = new LiquidSurface(renderer, this.solver);
     this.bubbles = new Bubbles(renderer, this.solver, this.surface);
@@ -85,7 +99,7 @@ export class App {
       this.backdrop.color(uv).mul(mix(this.caustics.sample(ground), vec3(1), smoothstep(0.05, 0.3, ground.y)));
     this.scene.add(createFloor(behind));
 
-    const part = (name: string) => (model.getObjectByName(name) as THREE.Mesh).geometry;
+    const part = (name: string) => unpack((model.getObjectByName(name) as THREE.Mesh).geometry);
     const traced = this.optics.createMaterial(behind);
     this.interior.add(new THREE.Mesh(part('Glass'), traced), new THREE.Mesh(part('Lettering'), traced));
     this.interiorScene.add(this.interior);
@@ -104,8 +118,9 @@ export class App {
     this.scene.add(this.bottle);
     this.pipeline = createPipeline(renderer, this.scene, this.camera);
 
+    this.ready = new Promise((resolve) => { this.started = resolve; });
     this.warmUp();
-    enableDragging(renderer.domElement, this.camera, meshes, physics);
+    enableDragging(renderer.domElement, this.camera, meshes, this.physics);
   }
 
   /** Starts with a bottle that has already been out of the fridge for a while. */
@@ -119,7 +134,7 @@ export class App {
   resize(width: number, height: number): void {
     this.size.width = width;
     this.size.height = height;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality.pixelRatio) * this.resolution.scale);
+    this.renderer.setPixelRatio(this.resolution.ratio);
     this.renderer.setSize(width, height);
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.interiorTarget.setSize(size.x, size.y);
@@ -140,6 +155,7 @@ export class App {
     this.last = now;
     this.advance(delta);
     this.render();
+    if (++this.frames === 4) this.started();
   }
 
   advance(delta: number): void {

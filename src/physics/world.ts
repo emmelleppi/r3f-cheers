@@ -1,13 +1,16 @@
-import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three/webgpu';
-import { outerProfile } from '../../assets/bottle/profile';
+import { RigidBody, type Plane } from './body';
 
 export const STEP = 1 / 120;
+export const GRAVITY = 250;
 
 /** Grams, and grams * cm². */
 const GLASS_MASS = 210;
 const GLASS_CENTER = 8.2;
-const FLOOR_THICKNESS = 10;
+/** Seconds a fallen bottle lies still before it stands up again. */
+const PATIENCE = 1.4;
+/** The lettering faces the camera, turned a little to the side. */
+const UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.25, 0));
 
 /** How the bottle moves, in its own frame of reference. This is what the liquid feels. */
 export interface FrameMotion {
@@ -17,128 +20,97 @@ export interface FrameMotion {
   readonly angularAcceleration: THREE.Vector3;
 }
 
+interface Rise {
+  time: number;
+  readonly duration: number;
+  readonly position: THREE.Vector3;
+  readonly rotation: THREE.Quaternion;
+  readonly x: number;
+}
+
+/** Height the bottle's origin needs so that nothing goes below the floor. */
+function clearance(rotation: THREE.Quaternion): number {
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(rotation).y;
+  const side = Math.sqrt(Math.max(0, 1 - up * up));
+  return Math.max(3.05 * side, -21.15 * up + 1.5 * side, -9.8 * up + 3.05 * side);
+}
+
 export class PhysicsWorld {
   readonly motion: FrameMotion = {
     gravity: new THREE.Vector3(),
     angularVelocity: new THREE.Vector3(),
     angularAcceleration: new THREE.Vector3(),
   };
-  /** Strongest speed change of the last step, a measure of how hard the bottle was hit. */
+  /** Speed change of the last step beyond what the hand can do, a measure of how hard the bottle was hit. */
   impact = 0;
+  /** Gravity plus whatever the phone's sensors add, in world space. */
+  readonly gravity = new THREE.Vector3(0, -GRAVITY, 0);
+  /** Called when the glass knocks on something: approach speed in cm/s, and height of the contact on the bottle. */
+  onKnock: ((speed: number, height: number) => void) | null = null;
 
-  private readonly world: RAPIER.World;
-  private readonly bottle: RAPIER.RigidBody;
-  private readonly walls: RAPIER.Collider[];
+  private readonly body = new RigidBody();
+  private readonly planes: Plane[];
+  private readonly left: Plane;
+  private readonly right: Plane;
+  private halfWidth = 30;
   private calm = 0;
+  private idle = 0;
+  private rise: Rise | null = null;
   private grab: { local: THREE.Vector3; target: THREE.Vector3 } | null = null;
 
   private readonly previousPosition = new THREE.Vector3();
   private readonly previousRotation = new THREE.Quaternion();
-  private readonly position = new THREE.Vector3();
-  private readonly rotation = new THREE.Quaternion();
   private readonly originVelocity = new THREE.Vector3();
   private readonly spin = new THREE.Vector3();
   private readonly acceleration = new THREE.Vector3();
   private readonly spinRate = new THREE.Vector3();
-  private readonly mass = { total: GLASS_MASS, inertia: 1 };
 
-  static async create(): Promise<PhysicsWorld> {
-    await RAPIER.init();
-    return new PhysicsWorld();
-  }
-
-  private constructor() {
-    this.world = new RAPIER.World({ x: 0, y: -250, z: 0 });
-    this.world.timestep = STEP;
-    this.world.lengthUnit = 10;
-
-    const plane = (x: number, y: number, z: number, w: number, h: number, d: number) =>
-      this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(w, h, d).setTranslation(x, y, z).setFriction(0.6).setRestitution(0.25),
-      );
-    plane(0, -FLOOR_THICKNESS, 0, 200, FLOOR_THICKNESS, 200);
-    this.walls = [plane(-40, 0, 0, 10, 200, 200), plane(40, 0, 0, 10, 200, 200)];
-    // Slippery, so the bottle does not stay propped up against the edge of the screen.
-    for (const wall of [plane(0, 0, -24, 200, 200, 10), plane(0, 0, 20, 200, 200, 10), ...this.walls]) {
-      wall.setFriction(0);
-      wall.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);
-    }
-
-    this.bottle = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(0, 7, 0)
-        .setRotation(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.25, 0.12)))
-        .setCcdEnabled(true)
-        .setCanSleep(false)
-        .setAngularDamping(0.35)
-        .setLinearDamping(0.02),
-    );
-    this.createHulls();
+  constructor() {
+    const plane = (x: number, y: number, z: number, offset: number, friction: number): Plane =>
+      ({ normal: new THREE.Vector3(x, y, z), offset, friction, restitution: 0.3 });
+    // Only the floor has friction, so the bottle does not stay propped up against the edge of the screen.
+    this.left = plane(1, 0, 0, -30, 0);
+    this.right = plane(-1, 0, 0, -30, 0);
+    this.planes = [
+      plane(0, 1, 0, 0, 0.52), plane(0, -1, 0, -70, 0), plane(0, 0, 1, -14, 0), plane(0, 0, -1, -10, 0),
+      this.left, this.right,
+    ];
+    this.body.position.set(0, 1.2, 0);
+    this.body.rotation.setFromEuler(new THREE.Euler(0, 0.25, 0.06));
     this.setLiquid(320, new THREE.Vector3(0, 6.3, 0));
-    this.read();
-    this.previousPosition.copy(this.position);
-    this.previousRotation.copy(this.rotation);
+    this.previousPosition.copy(this.body.position);
+    this.previousRotation.copy(this.body.rotation);
   }
 
-  /** The profile is not convex, so it is split into slices that are. */
-  private createHulls(): void {
-    const profile = outerProfile(0.3);
-    const slices: [number, number][] = [[0, 10.2], [10.2, 14.6], [14.6, 18.9], [18.9, 20.4]];
-    const ring = (points: number[], r: number, y: number) => {
-      for (let i = 0; i < 32; i++) {
-        const a = (i / 32) * Math.PI * 2;
-        points.push(r * Math.cos(a), y, r * Math.sin(a));
-      }
-    };
-    const add = (points: number[]) => {
-      const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(points));
-      if (!hull) throw new Error('Degenerate bottle collider');
-      this.world.createCollider(hull.setDensity(0).setFriction(0.45).setRestitution(0.35), this.bottle);
-    };
-    for (const [low, high] of slices) {
-      const points: number[] = [];
-      for (const [r, y] of profile) if (r > 1 && y >= low - 0.3 && y <= high + 0.3) ring(points, r, y);
-      add(points);
-    }
-    const cap: number[] = [];
-    ring(cap, 1.68, 20.36);
-    ring(cap, 1.4, 21.1);
-    add(cap);
+  get up(): number {
+    return new THREE.Vector3(0, 1, 0).applyQuaternion(this.body.rotation).y;
   }
 
   /** The liquid shifts the bottle's weight around as it moves. */
   setLiquid(mass: number, center: THREE.Vector3): void {
     const total = GLASS_MASS + mass;
     const glass = GLASS_MASS / total;
-    const y = GLASS_CENTER * glass + center.y * (1 - glass);
-    const x = center.x * (1 - glass);
-    const z = center.z * (1 - glass);
+    const middle = new THREE.Vector3(
+      center.x * (1 - glass), GLASS_CENTER * glass + center.y * (1 - glass), center.z * (1 - glass),
+    );
     const spread = (GLASS_MASS * mass) / total;
     const side = GLASS_MASS * 38 + mass * 12 + spread * (GLASS_CENTER - center.y) ** 2;
-    this.mass.total = total;
-    this.mass.inertia = side;
-    this.bottle.setAdditionalMassProperties(
-      total,
-      { x, y, z },
-      { x: side, y: GLASS_MASS * 7.5 + mass * 1.2, z: side },
-      { x: 0, y: 0, z: 0, w: 1 },
-      true,
-    );
-  }
-
-  setGravity(value: number): void {
-    this.world.gravity.y = -value;
+    this.body.setMass(total, middle, side, GLASS_MASS * 7.5 + mass * 1.2);
   }
 
   /** Keeps the bottle inside the visible area. */
   setHalfWidth(halfWidth: number): void {
-    this.walls[0]!.setTranslation({ x: -halfWidth - 10, y: 0, z: 0 });
-    this.walls[1]!.setTranslation({ x: halfWidth + 10, y: 0, z: 0 });
+    this.halfWidth = halfWidth;
+    this.left.offset = this.right.offset = -halfWidth;
   }
 
   startDrag(worldPoint: THREE.Vector3): void {
-    const local = worldPoint.clone().sub(this.position).applyQuaternion(this.rotation.clone().invert());
-    this.grab = { local, target: worldPoint.clone() };
+    this.rise = null;
+    this.grab = { local: this.toLocal(worldPoint), target: worldPoint.clone() };
+  }
+
+  toLocal(worldPoint: THREE.Vector3): THREE.Vector3 {
+    return worldPoint.clone().sub(this.body.position).applyQuaternion(this.body.rotation.clone().invert());
   }
 
   moveDrag(worldPoint: THREE.Vector3): void {
@@ -156,12 +128,10 @@ export class PhysicsWorld {
   /** Critically damped spring between the grabbed point and the pointer. */
   private applyDrag(): void {
     if (!this.grab) return;
-    const point = this.grab.local.clone().applyQuaternion(this.rotation).add(this.position);
-    const com = this.bottle.worldCom();
-    const arm = point.clone().sub(com);
-    const spin = this.bottle.angvel();
-    const velocity = new THREE.Vector3().copy(this.bottle.linvel()).add(new THREE.Vector3().copy(spin).cross(arm));
-    const effective = 1 / (1 / this.mass.total + arm.lengthSq() / this.mass.inertia);
+    const { body } = this;
+    const point = this.grab.local.clone().applyQuaternion(body.rotation).add(body.position);
+    const arm = point.clone().sub(body.center);
+    const effective = 1 / (1 / body.mass + arm.lengthSq() / body.inertia);
 
     const stiffness = 700;
     const impulse = this.grab.target
@@ -169,81 +139,129 @@ export class PhysicsWorld {
       .sub(point)
       .clampLength(0, 14)
       .multiplyScalar(stiffness * STEP)
-      .addScaledVector(velocity, -2 * Math.sqrt(stiffness) * STEP)
-      .multiplyScalar(effective);
-    // Carry the weight, otherwise the bottle hangs below the pointer.
-    impulse.y -= this.world.gravity.y * this.mass.total * STEP * 0.9;
-    this.bottle.applyImpulseAtPoint(impulse, point, true);
-    this.bottle.applyTorqueImpulse(
-      new THREE.Vector3().copy(spin).multiplyScalar(-this.mass.inertia * 2.2 * STEP),
-      true,
-    );
+      .addScaledVector(body.velocityAt(point), -2 * Math.sqrt(stiffness) * STEP)
+      .multiplyScalar(effective)
+      // Carry the weight, otherwise the bottle hangs below the pointer.
+      .addScaledVector(this.gravity, -body.mass * STEP * 0.9);
+    body.applyImpulse(impulse, point);
+    body.spin.multiplyScalar(Math.exp(-2.2 * STEP));
   }
 
-  /** For tests and the "shake" button: an instant change of velocity. */
+  /** For tests: an instant change of velocity. */
   kick(linear: THREE.Vector3, angular: THREE.Vector3): void {
-    this.bottle.setLinvel(new THREE.Vector3().copy(this.bottle.linvel()).add(linear), true);
-    this.bottle.setAngvel(new THREE.Vector3().copy(this.bottle.angvel()).add(angular), true);
+    this.body.velocity.add(linear);
+    this.body.spin.add(angular);
+  }
+
+  /** Puts the bottle back on its base, wherever it is. */
+  standUp(): void {
+    if (this.grab) return;
+    const { body } = this;
+    const turn = body.rotation.angleTo(UPRIGHT);
+    const room = Math.max(0, this.halfWidth - 3.6);
+    this.rise = {
+      time: 0,
+      duration: 0.55 + turn * 0.4,
+      position: body.position.clone(),
+      rotation: body.rotation.clone(),
+      x: THREE.MathUtils.clamp(body.center.x, -room, room),
+    };
+  }
+
+  /** Moves the bottle along a smooth path by setting its velocity, so the liquid feels a real motion. */
+  private followRise(rise: Rise): void {
+    const { body } = this;
+    rise.time += STEP;
+    const t = Math.min(1, rise.time / rise.duration);
+    const s = t * t * t * (t * (t * 6 - 15) + 10);
+    const rotation = rise.rotation.clone().slerp(UPRIGHT, s);
+    const position = rise.position.clone().lerp(new THREE.Vector3(rise.x, 0, 0), s);
+    const hop = Math.sin(Math.PI * s) * 1.2;
+    position.y = Math.max(position.y, clearance(rotation)) + hop;
+
+    const center = body.localCenter.clone().applyQuaternion(rotation).add(position);
+    body.velocity.copy(center.sub(body.center)).divideScalar(STEP);
+    const delta = rotation.multiply(body.rotation.clone().invert());
+    if (delta.w < 0) delta.set(-delta.x, -delta.y, -delta.z, -delta.w);
+    const sine = Math.hypot(delta.x, delta.y, delta.z);
+    const rate = sine < 1e-6 ? 0 : (2 * Math.atan2(sine, delta.w)) / sine / STEP;
+    body.spin.set(delta.x, delta.y, delta.z).multiplyScalar(rate);
+    if (t >= 1) {
+      this.rise = null;
+      body.velocity.set(0, 0, 0);
+      body.spin.set(0, 0, 0);
+    }
   }
 
   /** Rocking and rolling die out quickly while the bottle touches something. */
-  private applyContactFriction(): void {
-    let touching = false;
-    for (let i = 0; i < this.bottle.numColliders() && !touching; i++) {
-      this.world.contactPairsWith(this.bottle.collider(i), () => { touching = true; });
-    }
-    if (!touching || this.grab) {
-      this.calm = 0;
-      return;
-    }
-    const spin = new THREE.Vector3().copy(this.bottle.angvel());
-    const speed = new THREE.Vector3().copy(this.bottle.linvel()).length();
-    // The contact solver never settles completely, and the liquid would feel it tremble.
-    this.calm = speed < 1.5 && spin.length() < 0.2 ? this.calm + 1 : 0;
-    const resting = this.calm > 30;
-    this.bottle.setAngvel(spin.multiplyScalar(resting ? 0 : Math.exp(-3.2 * STEP)), true);
-    if (resting) this.bottle.setLinvel({ x: 0, y: 0, z: 0 }, true);
-  }
+  private settle(): void {
+    const { body } = this;
+    const speed = body.velocity.length();
+    const turning = body.spin.length();
+    const level = Math.hypot(this.gravity.x, this.gravity.z) < 12;
+    const steady = Math.abs(this.gravity.y + GRAVITY) < 40;
 
-  private read(): void {
-    this.position.copy(this.bottle.translation());
-    this.rotation.copy(this.bottle.rotation());
+    // The contacts never settle completely, and the liquid would feel the bottle tremble.
+    this.calm = body.touching && level && steady && speed < 1.5 && turning < 0.2 ? this.calm + 1 : 0;
+    if (body.touching) body.spin.multiplyScalar(Math.exp(-3.2 * STEP));
+    if (this.calm > 30) {
+      body.velocity.set(0, 0, 0);
+      body.spin.set(0, 0, 0);
+    }
+
+    this.idle = body.touching && level && speed < 6 && turning < 0.6 && this.up < 0.985 ? this.idle + STEP : 0;
+    if (this.idle > PATIENCE) {
+      this.idle = 0;
+      this.standUp();
+    }
   }
 
   step(): void {
-    this.applyDrag();
-    this.applyContactFriction();
-    this.previousPosition.copy(this.position);
-    this.previousRotation.copy(this.rotation);
-    this.world.step();
-    this.read();
+    const { body } = this;
+    this.previousPosition.copy(body.position);
+    this.previousRotation.copy(body.rotation);
+    if (this.rise) {
+      this.calm = this.idle = 0;
+      this.followRise(this.rise);
+      body.integrate(STEP);
+    } else {
+      this.applyDrag();
+      body.velocity.addScaledVector(this.gravity, STEP).multiplyScalar(Math.exp(-0.02 * STEP));
+      body.spin.multiplyScalar(Math.exp(-0.35 * STEP));
+      const knock = body.collide(this.planes, STEP);
+      if (this.grab) this.calm = this.idle = 0;
+      else this.settle();
+      body.integrate(STEP);
+      body.separate(this.planes);
+      if (knock.speed > 0) this.onKnock?.(knock.speed, knock.height);
+    }
+    this.measure();
+  }
 
-    const inverse = this.rotation.clone().invert();
-    const spin = new THREE.Vector3().copy(this.bottle.angvel());
-    // linvel() is the velocity of the centre of mass; move it to the bottle's origin.
-    const arm = this.position.clone().sub(this.bottle.worldCom());
-    const velocity = new THREE.Vector3().copy(this.bottle.linvel()).add(spin.clone().cross(arm));
-
+  private measure(): void {
+    const { body } = this;
+    const inverse = body.rotation.clone().invert();
+    const velocity = body.velocityAt(body.position);
     const change = velocity.clone().sub(this.originVelocity);
     this.impact = Math.max(0, change.length() - 6);
     // Spread each knock over a few steps: same push, without the solver's high-frequency noise.
     const blend = 0.35;
     this.acceleration.lerp(change.divideScalar(STEP), blend);
-    this.spinRate.lerp(spin.clone().sub(this.spin).divideScalar(STEP), blend);
+    this.spinRate.lerp(body.spin.clone().sub(this.spin).divideScalar(STEP), blend);
     if (this.calm > 30) {
       this.acceleration.set(0, 0, 0);
       this.spinRate.set(0, 0, 0);
     }
-    this.motion.gravity.copy(this.world.gravity).sub(this.acceleration).applyQuaternion(inverse);
+    this.motion.gravity.copy(this.gravity).sub(this.acceleration).applyQuaternion(inverse);
     this.motion.angularAcceleration.copy(this.spinRate).applyQuaternion(inverse);
-    this.motion.angularVelocity.copy(spin).applyQuaternion(inverse);
+    this.motion.angularVelocity.copy(body.spin).applyQuaternion(inverse);
     this.originVelocity.copy(velocity);
-    this.spin.copy(spin);
+    this.spin.copy(body.spin);
   }
 
   /** Interpolated pose, `alpha` between the last two steps. */
   pose(object: THREE.Object3D, alpha: number): void {
-    object.position.lerpVectors(this.previousPosition, this.position, alpha);
-    object.quaternion.slerpQuaternions(this.previousRotation, this.rotation, alpha);
+    object.position.lerpVectors(this.previousPosition, this.body.position, alpha);
+    object.quaternion.slerpQuaternions(this.previousRotation, this.body.rotation, alpha);
   }
 }

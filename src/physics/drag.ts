@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { PhysicsWorld } from './world';
 
-/** Lets the pointer pick the bottle up and throw it. */
+/** Lets the pointer pick the bottle up and throw it. A double tap puts it back on its feet. */
 export function enableDragging(
   canvas: HTMLCanvasElement,
   camera: THREE.PerspectiveCamera,
@@ -13,6 +13,7 @@ export function enableDragging(
   const pointer = new THREE.Vector2();
   const point = new THREE.Vector3();
   let active: number | null = null;
+  const tap = { time: -Infinity, x: 0, y: 0 };
 
   const aim = (event: PointerEvent) => {
     const { left, top, width, height } = canvas.getBoundingClientRect();
@@ -22,6 +23,13 @@ export function enableDragging(
 
   canvas.addEventListener('pointerdown', (event) => {
     if (active !== null) return;
+    const double = event.timeStamp - tap.time < 350 && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 40;
+    Object.assign(tap, { time: event.timeStamp, x: event.clientX, y: event.clientY });
+    if (double) {
+      tap.time = -Infinity;
+      world.standUp();
+      return;
+    }
     aim(event);
     const hit = raycaster.intersectObjects(targets, false)[0];
     if (!hit) return;

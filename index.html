@@ -2,14 +2,37 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="A real-time simulated bottle of beer in WebGPU" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍺</text></svg>" />
     <title>Liquid Bottle</title>
+    <link rel="preload" href="./bottle.glb" as="fetch" crossorigin />
+    <link rel="preload" href="./bg.jpg" as="image" crossorigin />
+    <!-- Inlined so it shows before anything else has loaded. -->
+    <style>
+      #loader { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 18px;
+        background: #f4f2ee; color: #7a6a4f; font: 500 14px/1 system-ui, sans-serif; transition: opacity 0.6s; }
+      #loader.done { opacity: 0; pointer-events: none; }
+      #loader svg { width: 64px; height: auto; overflow: visible; }
+      #loader .beer { animation: fill 2.6s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+      @keyframes fill { from { transform: translateY(150px); } 75%, to { transform: translateY(0); } }
+      @media (prefers-reduced-motion: reduce) { #loader .beer { animation: none; } }
+    </style>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="app"></div>
+    <div id="loader" role="status">
+      <svg viewBox="0 0 64 210" aria-hidden="true">
+        <defs><clipPath id="shape"><path d="M21 10h22v30c0 24 19 30 19 62v92a12 12 0 0 1-12 12H14a12 12 0 0 1-12-12v-92c0-32 19-38 19-62z" /></clipPath></defs>
+        <g clip-path="url(#shape)">
+          <rect width="64" height="210" fill="#cfe6d6" />
+          <g class="beer"><rect y="84" width="64" height="130" fill="#e39a2d" /><rect y="76" width="64" height="12" fill="#fff6df" /></g>
+        </g>
+        <rect x="18" y="0" width="28" height="12" rx="3" fill="#d9a520" />
+      </svg>
+      Chilling the bottle…
+    </div>
     <div id="message" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

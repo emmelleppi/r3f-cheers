@@ -2,5 +2,5 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './',
-  build: { target: 'esnext', chunkSizeWarningLimit: 6000 },
+  build: { target: 'esnext', chunkSizeWarningLimit: 1500 },
 });

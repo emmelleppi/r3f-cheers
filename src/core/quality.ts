@@ -3,14 +3,15 @@ export type QualityName = 'low' | 'medium' | 'high';
 export interface Quality {
   particlesPerCell: number;
   pressureIterations: number;
-  /** Upper limit for the device pixel ratio. */
+  /** Device pixel ratio at the start, and the highest one worth reaching. */
   pixelRatio: number;
+  maxPixelRatio: number;
 }
 
 const LEVELS: Record<QualityName, Quality> = {
-  low: { particlesPerCell: 2, pressureIterations: 12, pixelRatio: 1 },
-  medium: { particlesPerCell: 4, pressureIterations: 18, pixelRatio: 1.5 },
-  high: { particlesPerCell: 6, pressureIterations: 18, pixelRatio: 2 },
+  low: { particlesPerCell: 2, pressureIterations: 12, pixelRatio: 1.5, maxPixelRatio: 2.5 },
+  medium: { particlesPerCell: 4, pressureIterations: 18, pixelRatio: 1.5, maxPixelRatio: 2 },
+  high: { particlesPerCell: 6, pressureIterations: 18, pixelRatio: 2, maxPixelRatio: 2 },
 };
 
 export const QUALITY_NAMES = Object.keys(LEVELS) as QualityName[];
@@ -31,24 +32,55 @@ export function switchQuality(name: QualityName): void {
   location.assign(url);
 }
 
-/** Lowers the resolution when frames take too long, and raises it back when there is room. */
-export class AdaptiveResolution {
-  scale = 1;
-  private average = 1 / 60;
-  private cooldown = 3;
+const SLOW = 1 / 48;
+const FAST = 1 / 57;
+const LOWEST = 0.75;
 
-  /** Returns true when the scale has changed. */
+/**
+ * Finds the sharpest resolution the device can keep up with. It climbs while frames are
+ * on time and steps back when they are not. A size that was too slow is not tried again.
+ */
+export class AdaptiveResolution {
+  ratio: number;
+  private ceiling: number;
+  private average = 1 / 60;
+  private wait = 2.5;
+  /** Frame time and ratio before the last step down, to check that it helped. */
+  private before: { average: number; ratio: number } | null = null;
+  private locked = false;
+
+  constructor({ pixelRatio, maxPixelRatio }: Quality, device = window.devicePixelRatio) {
+    this.ceiling = Math.min(maxPixelRatio, device);
+    this.ratio = Math.min(pixelRatio, this.ceiling);
+  }
+
+  /** Takes the time since the last frame, returns true when the ratio has changed. */
   update(delta: number): boolean {
-    if (delta > 0.25) return false;
+    if (delta > 0.25 || this.locked) return false;
     this.average += (delta - this.average) * 0.05;
-    this.cooldown -= delta;
-    if (this.cooldown > 0) return false;
-    const next = this.average > 1 / 45 ? this.scale - 0.15 : this.average < 1 / 57 ? this.scale + 0.1 : this.scale;
-    const clamped = Math.min(1, Math.max(0.4, next));
-    if (clamped === this.scale) return false;
-    // Wait longer before going up again, to avoid flickering between two sizes.
-    this.cooldown = clamped > this.scale ? 6 : 1.5;
-    this.scale = clamped;
+    this.wait -= delta;
+    if (this.wait > 0) return false;
+
+    if (this.average > SLOW) {
+      if (this.before && this.average > this.before.average * 0.93) {
+        // Fewer pixels did not help: the limit is elsewhere, for example a 30 fps power saving mode.
+        this.ratio = this.before.ratio;
+        this.locked = true;
+        return true;
+      }
+      if (this.ratio <= LOWEST) return false;
+      this.before = { average: this.average, ratio: this.ratio };
+      this.ceiling = Math.max(LOWEST, this.ratio - 0.1);
+      return this.set(this.ratio * 0.8, 1.5);
+    }
+    this.before = null;
+    if (this.average < FAST && this.ratio < this.ceiling - 0.01) return this.set(this.ratio + 0.25, 2);
+    return false;
+  }
+
+  private set(ratio: number, wait: number): boolean {
+    this.ratio = Math.min(this.ceiling, Math.max(LOWEST, ratio));
+    this.wait = wait;
     return true;
   }
 }
