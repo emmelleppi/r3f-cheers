@@ -1,5 +1,14 @@
 # Piano: bottiglia liquida in WebGPU
 
+**Completato.** Differenze rispetto al piano:
+
+- Al posto del multigrid, una correzione esatta per strati orizzontali: basta per la colonna alta e costa molto meno.
+- L'SDF non si esporta da Baku: script e app condividono il profilo in `assets/bottle/profile.ts`.
+- Luci di studio procedurali invece di un HDRI.
+- Niente etichetta: scritta CHEERS in rilievo sulla spalla.
+- Il livello basso usa ~123k particelle, non ~70k.
+- Non provato su GPU integrate né su telefoni veri, solo in formato telefono su M4 Max.
+
 ## Scelte tecniche
 
 ### Fluido: APIC/FLIP su GPU, nel sistema di riferimento della bottiglia

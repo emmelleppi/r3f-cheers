@@ -1,60 +1,61 @@
 # Liquid bottle: contesto
 
 Demo 3D interattiva: una bottiglia di vetro con liquido che si trascina col mouse, cade, rimbalza e sciaborda.
-Il piano della riscrittura è in [PLAN.md](PLAN.md).
+Il piano della riscrittura, con quello che è cambiato strada facendo, è in [PLAN.md](PLAN.md).
 
-**Stato:** il codice nel repo è ancora la versione vecchia (React + r3f + WebGL). La riscrittura non è iniziata.
-Aggiornare questo file alla fine di ogni fase.
+**Stato:** riscrittura completata sul branch `webgpu-rewrite`. La versione React/r3f/WebGL è su `master`.
 
 ## Decisioni prese
 
-- Via React, r3f, drei, cannon, leva, postprocessing. Solo three.js + WebGPU + Vite + TypeScript.
-- Shader e compute in TSL (`three/webgpu`, `three/tsl`), niente GLSL.
-- WebGPU obbligatorio: senza, si mostra un messaggio. Nessun fallback WebGL (servono compute e atomics).
-- Bottiglia nuova modellata con Baku.
-- Effetti richiesti: liquido simulato, bollicine, schiuma, condensa, gocce di condensa.
+- Solo three.js + WebGPU + Vite + TypeScript. Niente React, r3f, GLSL: shader e compute in TSL.
+- WebGPU obbligatorio: senza, si mostra un messaggio. Nessun fallback WebGL.
+- Bottiglia originale (non la sagoma Coca-Cola), vetro verde chiaro, liquido ambrato, tappo sempre chiuso.
+- Sfondo colorato fisso allo schermo: mette in evidenza la rifrazione.
 
-## Versione attuale
+## Comandi
 
-Avvio: `pnpm install && pnpm start` (react-scripts 5, three 0.150). Ci sono sia `pnpm-lock.yaml` sia `yarn.lock`.
+`pnpm dev`, `pnpm build` (type check + build), `assets/bottle/build.sh` (rigenera `public/bottle.glb`, serve Baku).
+URL: `?quality=low|medium|high`, `?debug` (particelle grezze). In dev `window.app` espone l'app; `app.paused = true`
+permette di avanzare a mano con `app.advance(1/60)` e `app.render()`, utile per test ripetibili.
+
+## Mappa del codice
 
 | File | Cosa fa |
 |---|---|
-| `src/App.js` | Canvas, camera (z=60, fov 30), mondo cannon (gravità -100), piani invisibili ai bordi del viewport |
-| `src/Bottle.js` | Tutto il resto: uniform, GUI, luce e shadow map, corpo rigido, wobble, ordine dei pass |
-| `src/mouse.js` | Trascinamento: sfera cinematica + vincolo punto-punto con pivot a y=10 (il collo) |
-| `src/Background.js` | `bg.jpg` a tutto schermo, sfumato verso il bianco in basso |
-| `src/use-postprocessing.js` | SMAA + vignette (il bloom è creato ma non usato) |
-| `src/materials/*.js` | GLSL di vetro, liquido, tappo, pavimento, più simplex noise 4D |
+| `assets/bottle/profile.ts` | **Unica** descrizione della forma. La usano lo script Baku, l'SDF, i collider, la condensa |
+| `src/app.ts` | Mette insieme tutto; ordine di un frame in `advance` e `render` |
+| `src/bottle/shape.ts` | SDF 2D (raggio, y): x = cavità, y = superficie esterna |
+| `src/physics/world.ts` | Rapier, trascinamento, moto della bottiglia come forze apparenti |
+| `src/fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |
+| `src/fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
+| `src/fluid/surface.ts` | Texture 3D liscia (riempimento, schiuma) per il rendering |
+| `src/fluid/probe.ts` | Baricentro e volume del liquido riletti dalla CPU |
+| `src/effects/bubbles.ts` | Bollicine; `grid` dice a ogni cella quale bolla contiene |
+| `src/effects/condensation.ts` | Gocce e appannamento sulla superficie srotolata |
+| `src/effects/caustics.ts` | Ombra e caustiche: raggi dalla luce attraverso la bottiglia |
+| `src/materials/trace.ts` | Tracciamento del raggio attraverso vetro, liquido, aria, bolle, schiuma |
+| `src/materials/glass.ts` | Superficie esterna: riflessi, gocce, appannamento sopra l'interno tracciato |
+| `src/scene/studio.ts` | Luci dello studio, procedurali; direzione della luce principale |
 
-### Come funziona oggi
+## Cose da sapere prima di toccare
 
-- **Il liquido non è simulato.** È una mesh chiusa tagliata da un piano (`discard` sopra il livello), inclinato da due
-  valori `u_wobbleX/Z` ricavati da velocità lineare e angolare. La superficie superiore è finta: sono le facce posteriori
-  con la normale forzata verso l'alto.
-- **Schiuma e bolle** sono noise. `u_impulse` cresce a ogni rimbalzo verticale e decade di 0.99 per frame
-  (quindi dipende dal framerate).
-- **Condensa:** solo noise che perturba la normale del vetro (`u_frozenFactor`), statica.
-- **Rifrazione** in screen space: prima di vetro e liquido si copia il render target e si campiona la copia.
-  Ordine: tappo, vetro (retro), liquido, vetro (fronte), tappo.
-- **Ombre colorate:** la shadow map impacchetta vetro/liquido/tappo in R/G/B e l'opacità in A (negativa);
-  il pavimento la legge e tinge l'ombra. `caustic.jpg` finge le caustiche.
-- **IBL:** `specular2.png` (atlante RGBM con i livelli di roughness), `diffuse2.png`, `lut.png`.
+- 1 unità = 1 cm, y in alto, base della bottiglia a y=0. La gravità è 250, non 981: sembra più naturale a schermo.
+- Il liquido vive nel sistema della bottiglia. Passo fisso 1/120 s, al massimo 4 passi per frame.
+- **TSL è pigro:** un'espressione viene scritta dove si usa, non dove si dichiara. Se dopo si modifica un suo ingrediente
+  serve `.toVar()`. Ha già causato un bug nella divergenza.
+- Cicli annidati: usare `Loop(a, b, ({ i, j }) => …)`. Due `Loop` separati con `i` si coprono a vicenda.
+- `toReadOnly()` modifica il nodo originale: per leggere un buffer in un materiale crearne una vista con `storage(...)`.
+- Le celle contro il vetro hanno poche particelle: il riempimento è mediato coi vicini (`measure`), altrimenti sembrano
+  aria e nascono getti lungo le pareti.
+- La pressione converge grazie alla correzione per strati orizzontali (`sumLayers`/`solveLayers`/`applyLayers`).
+  Senza, il livello "respira" per secondi.
+- Le particelle ammassate vengono disperse a caso, altrimenti nello stesso angolo restano sovrapposte per sempre.
 
-### Difetti da non portarsi dietro
+## Valori verificati (M4 Max, qualità alta)
 
-- Il vetro è una superficie sola, senza parete interna: spessore e rifrazione sono finti.
-- Il collider è un cilindro (r 2.5/3, h 20), non segue la sagoma.
-- `getLowestPoint` scorre tutti i vertici in JS a ogni frame.
-- Velocità angolare: un ramo usa `cos(angle)` dove serve `sin(angle)`.
-- `index.html` e `manifest.json` puntano a icone che non esistono.
-
-## Misure utili
-
-- 1 unità ≈ 1 cm: la bottiglia è alta 20.7 e ha raggio massimo 3.05. Y in alto.
-- Pavimento a y=-12.
-- `bottle.glb`: `Bottle Cap` (25.6k triangoli, troppi), `Coca Liquid`, `Coca Outside` (3.2k), `Label` (mai usata).
-  Nessun materiale o texture. La sagoma è quella della bottiglia Coca-Cola.
+- ~375k particelle; circa 6 ms per frame a 2800×1800, 60 fps.
+- Pressione a riposo uguale a quella idrostatica (143), nessuna particella fuori dal vetro.
+- Volume: 253.6 cm³ a riposo; dopo gli scossoni torna lì, più l'espansione della schiuma residua.
 
 ## Strumenti su questa macchina
 

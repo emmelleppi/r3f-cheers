@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, Return, abs, atomicAdd, atomicExchange, atomicLoad, clamp, cross, dot, exp, float, floor, fract, instanceIndex,
+  Fn, If, Loop, Return, abs, atomicAdd, atomicExchange, atomicLoad, clamp, cross, dot, exp, float, floor, fract, hash, instanceIndex,
   instancedArray, int, ivec3, max, min, mix, smoothstep, uniform, vec3, vec4,
 } from 'three/tsl';
 import { cavityNormal, glassDistances } from '../bottle/shape';
@@ -54,6 +54,7 @@ export class FluidSolver {
   readonly spinRate = uniform(new THREE.Vector3());
   /** How quickly sloshing dies out, 1/s. Stands in for the friction at the glass. */
   readonly drag = uniform(0.7);
+  private readonly tick = uniform(0);
   readonly foamAmount = uniform(1);
   /** 0..1, how much gas shaking has freed. */
   readonly fizz = uniform(0);
@@ -119,6 +120,7 @@ export class FluidSolver {
   }
 
   step(): void {
+    this.tick.value = (this.tick.value + 1) % 4096;
     const passes = [...this.step1];
     for (let i = 0; i < this.iterations; i++) {
       if (i % 6 === 0) passes.push(...this.columnSolve);
@@ -282,7 +284,7 @@ export class FluidSolver {
 
       // Particles drift together or apart over time. Asking for a little extra outflow
       // where they are crowded, and inflow where they are sparse, keeps the volume right.
-      const crowded = clamp(cell.z.sub(1.02), 0, 1.5);
+      const crowded = clamp(cell.z.sub(1.02), 0, 2.5);
       const sparse = clamp(cell.z.sub(0.97), -0.25, 0).mul(smoothstep(0.7, 0.85, emptiest));
       const correction = crowded.add(sparse).mul(H * 0.12).div(this.dt).mul(open.w).toVar();
       this.cells.element(i).z.assign(shear);
@@ -546,6 +548,12 @@ export class FluidSolver {
       const middle = this.sampleVelocity(p.add(v.mul(this.dt.mul(0.5))));
       p.addAssign(middle.mul(min(1, limit.div(max(middle.length(), 1e-3)))).mul(this.dt));
 
+      // Particles pushed into the same corner would share one position, and one velocity,
+      // forever. Shake them apart wherever it is too crowded.
+      const seed = instanceIndex.add(this.tick.toUint().mul(7919)).toVar();
+      const nudge = vec3(hash(seed), hash(seed.add(this.count)), hash(seed.add(this.count * 2))).sub(0.5);
+      p.addAssign(nudge.mul(clamp(fill.sub(1.6).mul(0.5), 0, 2)).mul(H));
+
       // The distance field ends a little outside the glass: bring runaways back over it.
       const radius = p.xz.length().toVar();
       const inward = min(1, float(3.1).div(max(radius, 1e-3)));
@@ -569,12 +577,12 @@ export class FluidSolver {
 
       // Foam: whipped up where the surface breaks, released by bubbles, slowly draining.
       const surface = smoothstep(1.02, 0.7, fill);
-      const whipped = smoothstep(18, 90, agitation).mul(surface.add(this.fizz.mul(1.2))).mul(16);
+      const whipped = smoothstep(18, 90, agitation).mul(surface.add(this.fizz.mul(0.5))).mul(4.5);
       const cell = ivec3(floor(grid));
       const burst = float(atomicLoad(this.foamSource.element(cellIndex(cell.x, cell.y, cell.z)))).div(FIXED);
       const gain = whipped.add(burst.mul(20)).mul(this.foamAmount);
       foam.addAssign(gain.mul(foam.oneMinus()).mul(this.dt));
-      const decay = mix(float(0.28), float(0.06), smoothstep(0.2, 0.6, foam));
+      const decay = mix(float(0.3), float(0.1), smoothstep(0.15, 0.5, foam));
       foam.mulAssign(float(1).sub(decay.mul(this.dt)));
 
       this.positions.element(instanceIndex).assign(vec4(p, clamp(foam, 0, 1)));

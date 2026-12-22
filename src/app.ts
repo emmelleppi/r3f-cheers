@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mix, screenUV, smoothstep, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { params } from './core/params';
+import { AdaptiveResolution, currentQuality } from './core/quality';
 import { createPipeline } from './core/post';
 import { Bubbles } from './effects/bubbles';
 import { Caustics } from './effects/caustics';
@@ -45,6 +46,9 @@ export class App {
     generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter,
   });
+  private readonly quality = currentQuality();
+  private readonly resolution = new AdaptiveResolution();
+  private readonly size = { width: 1, height: 1 };
   private fizz = 0;
   private time = 0;
   private last = 0;
@@ -68,7 +72,7 @@ export class App {
     this.scene.backgroundNode = this.backdrop.color(screenUV);
     this.scene.environment = createStudioEnvironment(renderer);
 
-    this.solver = new FluidSolver(renderer, { level: 12, particlesPerCell: 6, pressureIterations: 18 });
+    this.solver = new FluidSolver(renderer, { level: 12, ...this.quality });
     this.probe = new LiquidProbe(renderer, this.solver);
     this.surface = new LiquidSurface(renderer, this.solver);
     this.bubbles = new Bubbles(renderer, this.solver, this.surface);
@@ -100,11 +104,22 @@ export class App {
     this.scene.add(this.bottle);
     this.pipeline = createPipeline(renderer, this.scene, this.camera);
 
+    this.warmUp();
     enableDragging(renderer.domElement, this.camera, meshes, physics);
   }
 
+  /** Starts with a bottle that has already been out of the fridge for a while. */
+  private warmUp(): void {
+    this.solver.step();
+    for (let i = 0; i < 12; i++) this.surface.update();
+    this.condensation.amount.value = params.condensation;
+    for (let i = 0; i < 420; i++) this.condensation.update(1 / 30);
+  }
+
   resize(width: number, height: number): void {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.size.width = width;
+    this.size.height = height;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality.pixelRatio) * this.resolution.scale);
     this.renderer.setSize(width, height);
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.interiorTarget.setSize(size.x, size.y);
@@ -121,6 +136,7 @@ export class App {
   frame(now: number): void {
     if (this.paused) return;
     const delta = Math.min(0.1, (now - this.last) / 1000);
+    if (this.resolution.update((now - this.last) / 1000)) this.resize(this.size.width, this.size.height);
     this.last = now;
     this.advance(delta);
     this.render();
