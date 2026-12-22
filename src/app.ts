@@ -3,6 +3,7 @@ import { mix, screenUV, smoothstep, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { params } from './core/params';
 import { createPipeline } from './core/post';
+import { Bubbles } from './effects/bubbles';
 import { Caustics } from './effects/caustics';
 import { createParticleView } from './fluid/debug';
 import { LiquidProbe } from './fluid/probe';
@@ -27,6 +28,7 @@ export class App {
   readonly surface: LiquidSurface;
   readonly optics: BottleOptics;
   readonly caustics: Caustics;
+  readonly bubbles: Bubbles;
   /** Frames can be stepped by hand in tests. */
   paused = false;
 
@@ -37,6 +39,7 @@ export class App {
   private readonly interior = new THREE.Group();
   private readonly interiorScene = new THREE.Scene();
   private readonly interiorTarget = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType });
+  private fizz = 0;
   private time = 0;
   private last = 0;
 
@@ -62,7 +65,8 @@ export class App {
     this.solver = new FluidSolver(renderer, { level: 12, particlesPerCell: 6, pressureIterations: 18 });
     this.probe = new LiquidProbe(renderer, this.solver);
     this.surface = new LiquidSurface(renderer, this.solver);
-    this.optics = new BottleOptics(this.surface);
+    this.bubbles = new Bubbles(renderer, this.solver, this.surface);
+    this.optics = new BottleOptics(this.surface, this.bubbles.grid);
     this.caustics = new Caustics(renderer, this.optics);
 
     // Points above the floor belong to the wall, which the bottle does not darken.
@@ -100,7 +104,8 @@ export class App {
     this.camera.aspect = width / height;
     // Step back on narrow screens so there is always room to throw the bottle around.
     const distance = Math.max(60, 34 / this.camera.aspect);
-    this.camera.position.set(0, 12.5, distance);
+    this.camera.position.set(0, 18, distance);
+    this.camera.lookAt(0, 11.5, 0);
     this.camera.updateProjectionMatrix();
     this.backdrop.resize(this.camera.aspect);
     this.physics.setHalfWidth(Math.tan(THREE.MathUtils.degToRad(15)) * distance * this.camera.aspect);
@@ -120,6 +125,8 @@ export class App {
     this.time -= steps * STEP;
     steps = Math.min(steps, MAX_STEPS);
     for (let i = 0; i < steps; i++) this.step();
+    this.surface.update();
+    this.bubbles.update(delta);
     void this.probe.update().then((ready) => {
       if (ready) this.physics.setLiquid(this.probe.volume * 1.01, this.probe.center);
     });
@@ -128,18 +135,23 @@ export class App {
   step(): void {
     this.physics.step();
     this.solver.setMotion(this.physics.motion);
+    // Knocks and shaking free the dissolved gas, which then calms down on its own.
+    const agitation = this.physics.impact * 0.012 + this.physics.motion.angularAcceleration.length() * 0.00006;
+    this.fizz = Math.min(1, this.fizz + Math.min(agitation, 0.05)) * Math.exp(-0.45 * STEP);
+    this.solver.fizz.value = this.fizz;
     this.solver.step();
   }
 
   render(): void {
     this.cap.color.set(params.capColor);
+    this.bubbles.amount.value = params.bubbles;
+    this.solver.foamAmount.value = params.foam;
     setAbsorption(this.optics.glassAbsorption.value, params.glassColor, 0.9);
     setAbsorption(this.optics.liquidAbsorption.value, params.liquidColor, 5);
     this.physics.pose(this.bottle, this.time / STEP);
     this.interior.position.copy(this.bottle.position);
     this.interior.quaternion.copy(this.bottle.quaternion);
 
-    this.surface.update();
     this.caustics.update(this.bottle);
     this.renderer.setRenderTarget(this.interiorTarget);
     this.renderer.render(this.interiorScene, this.camera);

@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, abs, clamp, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, exp, float, int, max,
-  min, mix, modelWorldMatrix, modelWorldMatrixInverse, normalLocal, pow, positionLocal, reflect, refract, smoothstep,
+  Break, Fn, If, Loop, abs, clamp, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, exp, float, floor, int, ivec3, max,
+  min, mix, modelWorldMatrix, mx_worley_noise_float, modelWorldMatrixInverse, normalLocal, pow, positionLocal, reflect, refract, smoothstep, sqrt,
   uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { bodyNormal, cavityNormal, glassDistances } from '../bottle/shape';
+import { cellIndex, toGrid } from '../fluid/grid';
 import type { LiquidSurface } from '../fluid/surface';
 import { studio } from '../scene/studio';
 
@@ -33,7 +34,10 @@ export class BottleOptics {
   readonly glassAbsorption = uniform(new THREE.Vector3());
   readonly liquidAbsorption = uniform(new THREE.Vector3());
 
-  constructor(private readonly liquid: LiquidSurface) {}
+  constructor(
+    private readonly liquid: LiquidSurface,
+    private readonly bubbles: THREE.StorageBufferNode<'vec4'>,
+  ) {}
 
   /**
    * Follows one ray, in the bottle's frame, from just inside the outer surface until it
@@ -55,9 +59,10 @@ export class BottleOptics {
       const stride = inGlass
         .select(
           clamp(min(abs(field.x), abs(field.y)), 0.015, 0.4),
-          clamp(min(field.x.negate(), abs(content.x.sub(0.5)).mul(0.4)), 0.025, 0.2),
+          clamp(min(field.x.negate(), abs(content.x.sub(0.5)).mul(0.4)), 0.025, 0.1),
         )
         .toVar();
+      if (options.toWorld) this.crossBubble(p, d, medium.equal(LIQUID), light, color, options.toWorld);
       const q = p.add(d.mul(stride)).toVar();
       const nextField = glassDistances(q).toVar();
       const nextContent = this.liquid.sample(q).toVar();
@@ -77,7 +82,7 @@ export class BottleOptics {
         light.mulAssign(exp(this.glassAbsorption.mul(stride.negate())));
       }).ElseIf(medium.equal(LIQUID), () => {
         light.mulAssign(exp(this.liquidAbsorption.mul(stride.negate())));
-        if (options.toWorld) this.shadeFoam(q, d, nextContent.y, stride, light, color);
+        if (options.toWorld) this.shadeFoam(q, nextContent.y, stride, light, color);
       });
 
       If(next.equal(medium), () => {
@@ -129,10 +134,49 @@ export class BottleOptics {
     return { position: p, direction: d, light, color, escaped: medium.equal(OUTSIDE) };
   }
 
-  private shadeFoam(_p: Vec3, _d: Vec3, foam: Float, stride: Float, light: Vec3, color: Vec3): void {
-    const cover = exp(foam.mul(foam).mul(stride).mul(-30)).oneMinus().toVar();
-    color.addAssign(light.mul(cover).mul(vec3(0.95, 0.88, 0.74)));
-    light.mulAssign(cover.oneMinus());
+  /** Bends the ray through the bubble in the current cell, if it meets one. */
+  private crossBubble(
+    p: Vec3, d: Vec3, submerged: THREE.Node<'bool'>, light: Vec3, color: Vec3, toWorld: (d: Vec3) => Vec3,
+  ): void {
+    If(submerged, () => {
+      const c = ivec3(floor(toGrid(p))).toVar();
+      const bubble = this.bubbles.element(cellIndex(c.x, c.y, c.z)).toVar();
+      const offset = p.sub(bubble.xyz).toVar();
+      const b = dot(offset, d).toVar();
+      const h = b.mul(b).sub(dot(offset, offset)).add(bubble.w.mul(bubble.w)).toVar();
+      const near = b.negate().sub(sqrt(max(h, 0))).toVar();
+      If(bubble.w.greaterThan(0).and(h.greaterThan(0)).and(near.greaterThan(0)).and(near.lessThan(0.2)), () => {
+        const n = offset.add(d.mul(near)).div(bubble.w).toVar();
+        const facing = dot(n, d).negate().toVar();
+        const shine = schlick(facing, 0.02).toVar();
+        color.addAssign(light.mul(shine).mul(studio(toWorld(reflect(d, n)))).mul(0.8));
+        light.mulAssign(shine.oneMinus());
+        const enter = refract(d, n, IOR.liquid).toVar();
+        If(dot(enter, enter).lessThan(0.5), () => {
+          d.assign(reflect(d, n).normalize());
+          p.assign(bubble.xyz.add(n.mul(bubble.w.add(0.002))));
+        }).Else(() => {
+          enter.assign(enter.normalize());
+          const m = n.add(enter.mul(dot(n, enter).mul(-2))).toVar();
+          d.assign(refract(enter, m.negate(), 1 / IOR.liquid).normalize());
+          p.assign(bubble.xyz.add(m.mul(bubble.w.add(0.002))));
+        });
+      });
+    });
+  }
+
+  private shadeFoam(p: Vec3, foam: Float, stride: Float, light: Vec3, color: Vec3): void {
+    If(foam.greaterThan(0.06), () => {
+      // Cells of the froth: thin bright films around darker bubbles.
+      const cell = mx_worley_noise_float(p.mul(8)).toVar();
+      const fine = mx_worley_noise_float(p.mul(19)).toVar();
+      const density = smoothstep(0.06, 0.55, foam.add(cell.sub(0.45).mul(0.16)));
+      const cover = exp(density.mul(stride).mul(-26)).oneMinus().toVar();
+      const shade = mix(float(0.78), float(1.04), smoothstep(0.1, 0.7, cell)).mul(fine.mul(0.16).add(0.9));
+      const tint = mix(vec3(0.86, 0.66, 0.36), vec3(0.97, 0.92, 0.82), density);
+      color.addAssign(light.mul(cover).mul(tint).mul(shade));
+      light.mulAssign(cover.oneMinus());
+    });
   }
 
   /** What the camera sees through the front of the bottle, without anything on the glass. */
@@ -144,7 +188,7 @@ export class BottleOptics {
       const n = normalLocal.normalize().toVar();
       const toWorld = (v: Vec3) => modelWorldMatrix.mul(vec4(v, 0)).xyz;
       const inside = refract(view, n, 1 / IOR.glass).normalize();
-      const ray = this.trace(positionLocal.sub(n.mul(0.012)), inside, { steps: 150, toWorld });
+      const ray = this.trace(positionLocal.sub(n.mul(0.012)), inside, { steps: 190, toWorld });
 
       const origin = modelWorldMatrix.mul(vec4(ray.position, 1)).xyz.toVar();
       const direction = toWorld(ray.direction).normalize().toVar();

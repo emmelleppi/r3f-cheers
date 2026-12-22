@@ -569,12 +569,12 @@ export class FluidSolver {
 
       // Foam: whipped up where the surface breaks, released by bubbles, slowly draining.
       const surface = smoothstep(1.02, 0.7, fill);
-      const whipped = smoothstep(25, 130, agitation).mul(surface.mul(0.9).add(this.fizz.mul(0.35))).mul(6);
+      const whipped = smoothstep(18, 90, agitation).mul(surface.add(this.fizz.mul(0.5))).mul(9);
       const cell = ivec3(floor(grid));
       const burst = float(atomicLoad(this.foamSource.element(cellIndex(cell.x, cell.y, cell.z)))).div(FIXED);
-      const gain = whipped.add(burst.mul(12)).mul(this.foamAmount);
+      const gain = whipped.add(burst.mul(20)).mul(this.foamAmount);
       foam.addAssign(gain.mul(foam.oneMinus()).mul(this.dt));
-      const decay = mix(float(0.35), float(0.11), smoothstep(0.35, 0.8, foam));
+      const decay = mix(float(0.28), float(0.06), smoothstep(0.2, 0.6, foam));
       foam.mulAssign(float(1).sub(decay.mul(this.dt)));
 
       this.positions.element(instanceIndex).assign(vec4(p, clamp(foam, 0, 1)));

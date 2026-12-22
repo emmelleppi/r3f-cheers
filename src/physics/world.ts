@@ -29,6 +29,7 @@ export class PhysicsWorld {
   private readonly world: RAPIER.World;
   private readonly bottle: RAPIER.RigidBody;
   private readonly walls: RAPIER.Collider[];
+  private calm = 0;
   private grab: { local: THREE.Vector3; target: THREE.Vector3 } | null = null;
 
   private readonly previousPosition = new THREE.Vector3();
@@ -37,6 +38,8 @@ export class PhysicsWorld {
   private readonly rotation = new THREE.Quaternion();
   private readonly originVelocity = new THREE.Vector3();
   private readonly spin = new THREE.Vector3();
+  private readonly acceleration = new THREE.Vector3();
+  private readonly spinRate = new THREE.Vector3();
   private readonly mass = { total: GLASS_MASS, inertia: 1 };
 
   static async create(): Promise<PhysicsWorld> {
@@ -180,6 +183,25 @@ export class PhysicsWorld {
     this.bottle.setAngvel(new THREE.Vector3().copy(this.bottle.angvel()).add(angular), true);
   }
 
+  /** Rocking and rolling die out quickly while the bottle touches something. */
+  private applyContactFriction(): void {
+    let touching = false;
+    for (let i = 0; i < this.bottle.numColliders() && !touching; i++) {
+      this.world.contactPairsWith(this.bottle.collider(i), () => { touching = true; });
+    }
+    if (!touching || this.grab) {
+      this.calm = 0;
+      return;
+    }
+    const spin = new THREE.Vector3().copy(this.bottle.angvel());
+    const speed = new THREE.Vector3().copy(this.bottle.linvel()).length();
+    // The contact solver never settles completely, and the liquid would feel it tremble.
+    this.calm = speed < 1.5 && spin.length() < 0.2 ? this.calm + 1 : 0;
+    const resting = this.calm > 30;
+    this.bottle.setAngvel(spin.multiplyScalar(resting ? 0 : Math.exp(-3.2 * STEP)), true);
+    if (resting) this.bottle.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  }
+
   private read(): void {
     this.position.copy(this.bottle.translation());
     this.rotation.copy(this.bottle.rotation());
@@ -187,6 +209,7 @@ export class PhysicsWorld {
 
   step(): void {
     this.applyDrag();
+    this.applyContactFriction();
     this.previousPosition.copy(this.position);
     this.previousRotation.copy(this.rotation);
     this.world.step();
@@ -200,15 +223,16 @@ export class PhysicsWorld {
 
     const change = velocity.clone().sub(this.originVelocity);
     this.impact = Math.max(0, change.length() - 6);
-    this.motion.gravity
-      .copy(this.world.gravity)
-      .addScaledVector(change, -1 / STEP)
-      .applyQuaternion(inverse);
-    this.motion.angularAcceleration
-      .copy(spin)
-      .sub(this.spin)
-      .divideScalar(STEP)
-      .applyQuaternion(inverse);
+    // Spread each knock over a few steps: same push, without the solver's high-frequency noise.
+    const blend = 0.35;
+    this.acceleration.lerp(change.divideScalar(STEP), blend);
+    this.spinRate.lerp(spin.clone().sub(this.spin).divideScalar(STEP), blend);
+    if (this.calm > 30) {
+      this.acceleration.set(0, 0, 0);
+      this.spinRate.set(0, 0, 0);
+    }
+    this.motion.gravity.copy(this.world.gravity).sub(this.acceleration).applyQuaternion(inverse);
+    this.motion.angularAcceleration.copy(this.spinRate).applyQuaternion(inverse);
     this.motion.angularVelocity.copy(spin).applyQuaternion(inverse);
     this.originVelocity.copy(velocity);
     this.spin.copy(spin);

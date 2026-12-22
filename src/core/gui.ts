@@ -6,5 +6,7 @@ export function createGui(): GUI {
   gui.addColor(params, 'liquidColor').name('liquid');
   gui.addColor(params, 'glassColor').name('glass');
   gui.addColor(params, 'capColor').name('cap');
+  gui.add(params, 'bubbles', 0, 3, 0.01);
+  gui.add(params, 'foam', 0, 2, 0.01);
   return gui;
 }
