@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import { mix, screenUV, smoothstep, vec3 } from 'three/tsl';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Sound } from './audio/sound';
+import { PhoneMotion } from './core/motion';
 import { params } from './core/params';
 import { AdaptiveResolution, currentQuality } from './core/quality';
 import { createPipeline } from './core/post';
@@ -37,6 +39,8 @@ export class App {
   readonly camera = new THREE.PerspectiveCamera(30, 1, 10, 200);
   readonly bottle = new THREE.Group();
   readonly physics = new PhysicsWorld();
+  readonly phone = new PhoneMotion();
+  readonly sound = new Sound();
   readonly solver: FluidSolver;
   readonly probe: LiquidProbe;
   readonly surface: LiquidSurface;
@@ -66,6 +70,8 @@ export class App {
   private started: () => void = () => {};
   private frames = 0;
   private fizz = 0;
+  /** How much the liquid is moving inside the bottle, 0..1. */
+  private slosh = 0;
   private time = 0;
   private last = 0;
 
@@ -118,6 +124,10 @@ export class App {
     this.scene.add(this.bottle);
     this.pipeline = createPipeline(renderer, this.scene, this.camera);
 
+    this.physics.onKnock = (speed, height) => {
+      this.sound.knock(speed, height > 20);
+      if (speed > 45 && this.phone.active) navigator.vibrate?.(Math.min(30, speed / 5));
+    };
     this.ready = new Promise((resolve) => { this.started = resolve; });
     this.warmUp();
     enableDragging(renderer.domElement, this.camera, meshes, this.physics);
@@ -145,7 +155,8 @@ export class App {
     this.camera.lookAt(0, 11.5, 0);
     this.camera.updateProjectionMatrix();
     this.backdrop.resize(this.camera.aspect);
-    this.physics.setHalfWidth(Math.tan(THREE.MathUtils.degToRad(15)) * distance * this.camera.aspect);
+    const halfHeight = Math.tan(THREE.MathUtils.degToRad(15)) * distance;
+    this.physics.setView(halfHeight * this.camera.aspect, 11.5 + halfHeight);
   }
 
   frame(now: number): void {
@@ -168,11 +179,17 @@ export class App {
     this.bubbles.update(delta);
     this.condensation.update(delta);
     void this.probe.update().then((ready) => {
-      if (ready) this.physics.setLiquid(this.probe.volume * 1.01, this.probe.center);
+      if (!ready) return;
+      this.physics.setLiquid(this.probe.volume * 1.01, this.probe.center);
+      this.slosh = Math.max(this.slosh, Math.min(1, Math.max(0, this.probe.speed - 1.5) / 28));
     });
+    this.sound.update({ slosh: this.slosh, fizz: this.fizz * params.bubbles }, delta);
+    this.slosh *= Math.exp(-7 * delta);
   }
 
   step(): void {
+    this.phone.apply(this.physics.gravity);
+    this.physics.confined = this.phone.active;
     this.physics.step();
     this.solver.setMotion(this.physics.motion);
     // Knocks and shaking free the dissolved gas, which then calms down on its own.

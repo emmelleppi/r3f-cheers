@@ -1,0 +1,45 @@
+import type { Sound } from '../audio/sound';
+import { PhoneMotion } from '../core/motion';
+
+const icon = (path: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+
+const ICONS = {
+  sound: icon('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/>'),
+  shake: icon('<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.500 8.500v7M1.800 10.500v3M19.5 8.500v7M22.200 10.500v3"/>'),
+};
+
+/** A round button that stays pressed. `change` returns the state that was really reached. */
+export function toggle(
+  label: string, name: keyof typeof ICONS, pressed: boolean, change: (on: boolean) => boolean | Promise<boolean>,
+): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.innerHTML = `${ICONS[name]}<span>${label}</span>`;
+  const show = (on: boolean) => button.setAttribute('aria-pressed', String(on));
+  show(pressed);
+  button.addEventListener('click', async () => show(await change(button.getAttribute('aria-pressed') !== 'true')));
+  return button;
+}
+
+export interface ControlTargets {
+  sound: Sound;
+  phone: PhoneMotion;
+}
+
+export function createControls({ sound, phone }: ControlTargets): void {
+  const bar = document.createElement('div');
+  bar.id = 'controls';
+  bar.append(toggle('Sound', 'sound', !sound.muted, (on) => {
+    sound.setMuted(!on);
+    return on;
+  }));
+  if (PhoneMotion.available) {
+    bar.append(toggle('Shake', 'shake', false, async (on) => {
+      if (on) return phone.start();
+      phone.stop();
+      return false;
+    }));
+  }
+  document.body.append(bar);
+}

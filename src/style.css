@@ -28,3 +28,35 @@ canvas.dragging { cursor: grabbing; }
 }
 
 #message[hidden] { display: none; }
+
+#controls {
+  position: fixed;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+#controls button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 58px;
+  padding: 9px 8px 8px;
+  border: 0;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.72);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 6px 20px rgb(0 0 0 / 0.08);
+  color: #6b675f;
+  font: 500 11px/1 system-ui, sans-serif;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  -webkit-tap-highlight-color: transparent;
+}
+
+#controls button:focus-visible { outline: 2px solid #b8860b; outline-offset: 2px; }
+#controls button[aria-pressed='true'] { background: #2b2620; color: #fff; }
+#controls svg { width: 22px; height: 22px; }
+#controls [aria-pressed='true'] .off, #controls [aria-pressed='false'] .on { display: none; }

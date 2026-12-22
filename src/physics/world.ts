@@ -45,6 +45,8 @@ export class PhysicsWorld {
   impact = 0;
   /** Gravity plus whatever the phone's sensors add, in world space. */
   readonly gravity = new THREE.Vector3(0, -GRAVITY, 0);
+  /** Closes the top of the screen too, for when the phone is being shaken. */
+  confined = false;
   /** Called when the glass knocks on something: approach speed in cm/s, and height of the contact on the bottle. */
   onKnock: ((speed: number, height: number) => void) | null = null;
 
@@ -52,7 +54,9 @@ export class PhysicsWorld {
   private readonly planes: Plane[];
   private readonly left: Plane;
   private readonly right: Plane;
+  private readonly ceiling: Plane;
   private halfWidth = 30;
+  private top = 28;
   private calm = 0;
   private idle = 0;
   private rise: Rise | null = null;
@@ -71,8 +75,9 @@ export class PhysicsWorld {
     // Only the floor has friction, so the bottle does not stay propped up against the edge of the screen.
     this.left = plane(1, 0, 0, -30, 0);
     this.right = plane(-1, 0, 0, -30, 0);
+    this.ceiling = plane(0, -1, 0, -70, 0);
     this.planes = [
-      plane(0, 1, 0, 0, 0.52), plane(0, -1, 0, -70, 0), plane(0, 0, 1, -14, 0), plane(0, 0, -1, -10, 0),
+      plane(0, 1, 0, 0, 0.52), this.ceiling, plane(0, 0, 1, -14, 0), plane(0, 0, -1, -10, 0),
       this.left, this.right,
     ];
     this.body.position.set(0, 1.2, 0);
@@ -99,8 +104,9 @@ export class PhysicsWorld {
   }
 
   /** Keeps the bottle inside the visible area. */
-  setHalfWidth(halfWidth: number): void {
+  setView(halfWidth: number, top: number): void {
     this.halfWidth = halfWidth;
+    this.top = top;
     this.left.offset = this.right.offset = -halfWidth;
   }
 
@@ -218,6 +224,7 @@ export class PhysicsWorld {
 
   step(): void {
     const { body } = this;
+    this.ceiling.offset = this.confined && !this.grab ? -Math.max(24, this.top) : -70;
     this.previousPosition.copy(body.position);
     this.previousRotation.copy(body.rotation);
     if (this.rise) {

@@ -1,6 +1,7 @@
 import { App } from './app';
 import { createGui } from './core/gui';
 import { createRenderer } from './core/renderer';
+import { createControls } from './ui/controls';
 
 function showMessage(text: string): void {
   document.querySelector('#loader')?.remove();
@@ -21,6 +22,7 @@ async function main(): Promise<void> {
   window.addEventListener('resize', resize);
   resize();
   createGui();
+  createControls(app);
   if (import.meta.env.DEV) Object.assign(window, { app });
   await renderer.setAnimationLoop((time) => app.frame(time));
   await app.ready;
