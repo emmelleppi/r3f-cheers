@@ -12,7 +12,8 @@ The bottle is modelled with [Baku](https://github.com/anomalyco/baku).
 ## Play
 
 - **Drag** the bottle to move and throw it. **Double tap** to stand it up, or wait: it gets up on its own.
-- The four dots change the drink: beer, cola, sparkling water, red wine.
+- The dots change the drink: beer, cola, sparkling water, red wine, and two that do not exist: a pirate grog that
+  fumes and eats its own label, and a glowing slime.
 - **Draw** lets a finger write in the condensation.
 - **Shake**, on phones, makes the bottle follow the real movements of the phone. iPhones ask for permission first.
 - **Sound** is synthesised from the simulation. On iPhones the silent switch mutes it.
@@ -30,7 +31,7 @@ pnpm dev
 | URL parameter | |
 |---|---|
 | `?quality=low\|medium\|high` | Particle count and resolution. Chosen once at startup: `low` on touch devices, `medium` or `high` on computers |
-| `?drink=beer\|cola\|water\|wine` | The drink to start with |
+| `?drink=beer\|cola\|water\|wine\|grog\|slurp` | The drink to start with |
 | `?profile` | Measures what every part of the frame costs on this device, and writes a report to copy or share. Nothing is sent |
 | `?stats` | Frame rate, CPU and GPU times |
 | `?debug` | Tweakpane panel, only with `pnpm dev`. Add `&particles` to see the raw liquid |

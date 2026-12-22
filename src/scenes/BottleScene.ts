@@ -31,9 +31,9 @@ import { type Behind, createFloor } from '@bottle/studio/floor';
 import { createControls } from '@bottle/ui/controls';
 import type { Engine } from '@core/Engine';
 import type { FrameContext, SceneController, SceneProfile, ViewportMetrics } from '@core/Types';
-import { mix, screenUV, smoothstep, vec3 } from 'three/tsl';
+import { dot, float, mix, screenUV, smoothstep, uniform, vec3 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import { DRINKS, type Drink, type DrinkName, LOOK } from './sceneConfig';
+import { DRINKS, type Drink, type DrinkName, LOOK, type Magic, NO_MAGIC } from './sceneConfig';
 
 /** At most this many physics steps in a frame: a slow device sees slower motion, not slower frames. */
 const MAX_STEPS = 4;
@@ -53,6 +53,8 @@ const COLD_BATCH = 30;
 const _color = new THREE.Color();
 const _absorption = new THREE.Vector3();
 const _glow = new THREE.Vector3();
+const _shed = new THREE.Vector3();
+const _turn = new THREE.Quaternion();
 const _kick = new THREE.Vector3();
 const _twist = new THREE.Vector3();
 
@@ -83,6 +85,9 @@ export class BottleScene implements SceneController {
   readonly rest = new Rest();
   private readonly bottle = new THREE.Group();
   private readonly cap = new CapMaterial();
+  /** Light that a shining drink sheds on what is around it, and where it comes from. */
+  private readonly lamp = uniform(new THREE.Vector3());
+  private readonly lampAt = uniform(new THREE.Vector3());
 
   private surface!: LiquidSurface;
   private bubbles!: Bubbles;
@@ -172,7 +177,9 @@ export class BottleScene implements SceneController {
     // Points above the floor belong to the wall, which the bottle does not darken.
     const behind: Behind = (uv, ground) => {
       const lit = mix(this.caustics.sample(ground), vec3(1), smoothstep(0.05, 0.3, ground.y));
-      return this.puddle.wet(this.backdrop.color(uv).mul(lit), ground);
+      const away = ground.sub(this.lampAt);
+      const lamp = this.lamp.mul(float(30).div(dot(away, away).add(30)));
+      return this.puddle.wet(this.backdrop.color(uv).mul(lit.add(lamp)), ground);
     };
     const meshes = this.createMeshes(behind);
     this.createStages();
@@ -439,7 +446,9 @@ export class BottleScene implements SceneController {
     }
     if (stages.probe.isDue(tick, dt) && !rest.asleep) this.add(stages.probe);
 
-    this.sound.update(this.slosh, Math.min(1, this.fizz * this.bubbles.amount.value), dt);
+    this.optics.time.value += dt;
+    const sizzle = Math.min(1, this.fizz * this.bubbles.amount.value + this.magic.sizzle);
+    this.sound.update(this.slosh, sizzle, dt);
     this.slosh *= Math.exp(-7 * dt);
   }
 
@@ -495,6 +504,7 @@ export class BottleScene implements SceneController {
     bottle.updateMatrixWorld();
     inside.position.copy(bottle.position);
     inside.quaternion.copy(bottle.quaternion);
+    bottle.localToWorld(this.lampAt.value.set(0, 5, 0));
   }
 
   private renderInside(): void {
@@ -515,16 +525,24 @@ export class BottleScene implements SceneController {
     this.engine.debugGui?.instance?.refresh();
   }
 
+  private get magic() {
+    const drink: Drink = DRINKS[state.drink];
+    return { ...NO_MAGIC, ...drink.magic };
+  }
+
   /** Uniforms follow `state`. Colours blend by `amount`, 1 = at once. */
   private syncState(amount: number): void {
     const drink: Drink = DRINKS[state.drink];
-    const { optics, condensation, solver } = this;
+    const { optics, condensation, solver, magic } = this;
     this.cap.paint.value.lerp(_color.set(state.capColor), amount);
     optics.glassAbsorption.value.lerp(absorption(state.glassColor, 0.9, _absorption), amount);
     optics.liquidAbsorption.value.lerp(absorption(state.liquidColor, drink.depth, _absorption), amount);
     // Seen through any depth, what comes back adds up to `body`.
     _color.set(drink.body);
-    _glow.set(_color.r, _color.g, _color.b).multiply(_absorption);
+    _glow.set(_color.r, _color.g, _color.b);
+    const shine = magic.glow > 1 ? magic.glow * (1 + 0.5 * this.fizz) : 1;
+    this.lamp.value.lerp(_shed.copy(_glow).multiplyScalar(Math.max(0, shine - 1)), amount);
+    _glow.multiply(_absorption).multiplyScalar(shine);
     optics.liquidGlow.value.lerp(_glow, amount);
     optics.foamThin.value.lerp(_color.set(drink.foamThin), amount);
     optics.foamThick.value.lerp(_color.set(drink.foamThick), amount);
@@ -544,7 +562,26 @@ export class BottleScene implements SceneController {
     this.bubbles.carried.value = 1 - this.rest.calm;
     this.bubbles.foaming.value = this.rest.asleep ? 0 : 1;
     this.lace.amount.value = drink.lace;
+    this.lace.slime.value = magic.slime;
+    solver.thickness.value = magic.thickness;
+    this.label.corroded.value = magic.corroded;
+    this.syncFumes(magic, amount);
     this.label.amount.value = state.label ? 1 : 0;
+  }
+
+  private syncFumes(magic: Magic, amount: number): void {
+    const { optics, bottle, probe } = this;
+    optics.swirl.value = magic.swirl;
+    optics.lumpy.value = magic.lumpy;
+    _color.set(magic.fumesColor);
+    const density = magic.fumes * (0.8 + 2 * this.fizz);
+    const next = THREE.MathUtils.lerp(optics.fumes.value.w, density, amount);
+    // Exactly 0 when there are none, so that the shader can skip them.
+    optics.fumes.value.set(_color.r, _color.g, _color.b, next < 0.002 ? 0 : next);
+    const up = _kick.set(0, 1, 0).applyQuaternion(_turn.copy(bottle.quaternion).invert());
+    // From the middle of the liquid to its surface: half its height standing, its radius lying down.
+    const level = probe.center.dot(up) + THREE.MathUtils.lerp(2, LOOK.level / 2, Math.abs(up.y));
+    optics.surfaceUp.value.set(up.x, up.y, up.z, level);
   }
 
   private setupDebugGui(): void {

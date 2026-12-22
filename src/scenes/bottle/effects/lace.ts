@@ -1,6 +1,6 @@
 import type { Disposer } from '@bottle/disposer';
 import type { LiquidSurface } from '@bottle/fluid/surface';
-import { cells } from '@bottle/materials/noise';
+import { cells, smoothNoise } from '@bottle/materials/noise';
 import { QUALITY } from '@bottle/quality';
 import { HEIGHT, innerProfile } from '@profile';
 import {
@@ -59,6 +59,8 @@ function innerRadii(): Float32Array {
 export class Lace {
   /** 0 for drinks whose foam does not cling. */
   readonly amount = uniform(1);
+  /** Liquid that clings to the glass as slime, 0..1. It runs down in streaks instead of breaking up. */
+  readonly slime = uniform(0);
   private readonly dt = uniform(1 / 60);
   private readonly map: THREE.StorageTexture;
   readonly passes: readonly THREE.ComputeNode[];
@@ -82,6 +84,8 @@ export class Lace {
       const content = surface.sample(vec3(sin(angle).mul(r), v.mul(HEIGHT), cos(angle).mul(r))).toVar();
 
       const old = filmBuffer.element(i).toVar();
+      // Slime runs off quickly, from the top, until only slow drips are left.
+      const run = mix(float(0.022), float(0.2), smoothstep(0.3, 0.75, old)).mul(v.mul(1.4).add(0.3));
       const above = filmBuffer.element(
         row
           .lessThan(ROWS - 1)
@@ -91,10 +95,13 @@ export class Lace {
       );
       // Out of the liquid it drains and dries, thin parts first.
       const dry = mix(old, above, min(this.dt.mul(1.6), 0.5)).sub(
-        this.dt.mul(mix(float(0.14), float(0.06), smoothstep(0.2, 0.7, old)))
+        this.dt.mul(
+          this.slime.greaterThan(0).select(run, mix(float(0.14), float(0.06), smoothstep(0.2, 0.7, old)))
+        )
       );
       // Where the liquid touches the glass, it leaves what it carries: foam, or nothing.
-      const wet = mix(old, smoothstep(0.12, 0.5, content.y).mul(this.amount), min(this.dt.mul(9), 1));
+      const left = max(smoothstep(0.12, 0.5, content.y).mul(this.amount), this.slime);
+      const wet = mix(old, left, min(this.dt.mul(9), 1));
       const value = clamp(mix(dry, wet, smoothstep(0.25, 0.5, content.x)), 0, 1).toVar();
       filmBuffer.element(i).assign(value);
       textureStore(this.map, uvec2(x.toUint(), row.toUint()), vec4(value, 0, 0, 1)).toWriteOnly();
@@ -121,6 +128,14 @@ export class Lace {
         .mul(0.75)
         .add(cells(p.mul(15)).mul(0.35));
       result.assign(smoothstep(0, 0.3, film.mul(0.6).sub(max(net.oneMinus(), 0))).mul(0.6));
+      If(this.slime.greaterThan(0), () => {
+        const streaks = smoothNoise(p.mul(vec3(2.6, 0.32, 2.6)))
+          .mul(0.75)
+          .add(0.5);
+        // Thicker where a drip is wider, thin and see-through between them.
+        const depth = film.sub(streaks).toVar();
+        result.assign(smoothstep(0, 0.12, depth).mul(smoothstep(0, 0.8, depth).mul(0.55).add(0.35)));
+      });
     });
     return result;
   });

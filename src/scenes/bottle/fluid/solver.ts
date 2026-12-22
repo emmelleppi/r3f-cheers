@@ -101,6 +101,8 @@ export class FluidSolver {
   readonly spinRate = uniform(new THREE.Vector3());
   /** How quickly sloshing dies out, 1/s. Stands in for the friction at the glass. */
   readonly drag = uniform(0.7);
+  /** 0 = water, 1 = syrup, which does not swirl or splash. */
+  readonly thickness = uniform(0);
   private readonly tick = uniform(0);
   readonly foamAmount = uniform(1);
   /** How quickly foam disappears where the head meets the liquid and the air, 1/s. */
@@ -634,7 +636,7 @@ export class FluidSolver {
 
       const v = vec3(0).toVar();
       // Foam is stiff: it moves with the flow but does not swirl.
-      const keep = foam.mul(-0.6).add(0.97);
+      const keep = foam.mul(-0.6).add(0.97).mul(this.thickness.oneMinus());
       const slow = exp(this.drag.mul(foam.mul(4).add(1)).mul(this.dt).negate()).toVar();
       AXES.forEach((axis, a) => {
         const c = vec3(0).toVar();

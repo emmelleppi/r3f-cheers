@@ -1,6 +1,39 @@
 import type { LabelName } from '@bottle/label/designs';
 import type { PostProfileConfig } from '@core/Types';
 
+/** What only drinks that do not exist can do. Switched off in the real ones, where it costs next to nothing. */
+export interface Magic {
+  /** Multiplies `body`: above 1 the liquid shines, and lights up the floor. */
+  readonly glow: number;
+  /** Clouds in the liquid, 0..1. */
+  readonly swirl: number;
+  /** 0 for soft clouds, 1 for lumps that rise slowly, as in a lava lamp. */
+  readonly lumpy: number;
+  /** Smoke above the liquid, 0..1, and its colour. Shaking makes more. */
+  readonly fumes: number;
+  readonly fumesColor: string;
+  /** Liquid that stays on the glass as slime, 0..1. */
+  readonly slime: number;
+  /** Syrup instead of water, 0..1. */
+  readonly thickness: number;
+  /** How loudly it hisses when nobody touches it, 0..1. */
+  readonly sizzle: number;
+  /** How far the edge of the label has been eaten away, cm. */
+  readonly corroded: number;
+}
+
+export const NO_MAGIC: Magic = {
+  glow: 1,
+  swirl: 0,
+  lumpy: 0,
+  fumes: 0,
+  fumesColor: '#ffffff',
+  slime: 0,
+  thickness: 0,
+  sizzle: 0,
+  corroded: 0,
+};
+
 export interface Drink {
   readonly name: string;
   readonly liquidColor: string;
@@ -35,6 +68,7 @@ export interface Drink {
   /** How quickly it stops moving, 1/s. */
   readonly drag: number;
   readonly label: LabelName;
+  readonly magic?: Partial<Magic>;
 }
 
 /**
@@ -153,12 +187,60 @@ export const DRINKS = {
     drag: 0.65,
     label: 'fox',
   },
+  grog: {
+    name: 'Pirate grog',
+    liquidColor: '#6f7d1c',
+    depth: 1.5,
+    body: '#4c5a10',
+    glassColor: '#cfc48e',
+    capColor: '#8c4a20',
+    gas: 1.6,
+    restless: 0.9,
+    foam: 2.2,
+    foamLimit: 0.08,
+    head: 0.3,
+    film: 0.12,
+    foamLife: 6,
+    bubbleSize: 0.12,
+    bubbleGaps: 0.7,
+    lace: 0.6,
+    foamThin: '#8d9440',
+    foamThick: '#cdc98a',
+    chill: 0,
+    drag: 0.7,
+    label: 'monkeys',
+    magic: { swirl: 0.55, fumes: 1.1, fumesColor: '#9db84a', sizzle: 0.16, corroded: 0.16 },
+  },
+  slurp: {
+    name: 'Slurp',
+    liquidColor: '#4fc414',
+    depth: 0.8,
+    body: '#3cb400',
+    glassColor: '#d3f0d0',
+    capColor: '#7b2fd6',
+    gas: 0.5,
+    restless: 0.25,
+    foam: 1,
+    foamLimit: 0.05,
+    head: 0,
+    film: 0,
+    foamLife: 3,
+    bubbleSize: 0.16,
+    bubbleGaps: 0.6,
+    lace: 0.6,
+    foamThin: '#8df52a',
+    foamThick: '#c4ff6a',
+    chill: 0,
+    drag: 1.6,
+    label: 'snail',
+    magic: { glow: 1.3, swirl: 0.9, lumpy: 1, slime: 0.9, thickness: 0.75 },
+  },
 } satisfies Record<string, Drink>;
 
 export type DrinkName = keyof typeof DRINKS;
 export const DRINK_NAMES = Object.keys(DRINKS) as DrinkName[];
 
-/** `?drink=beer|cola|water|wine` */
+/** `?drink=beer|cola|water|wine|grog|slurp` */
 export function askedDrink(): DrinkName {
   const asked = new URLSearchParams(window.location.search).get('drink');
   return DRINK_NAMES.find((name) => name === asked) ?? 'beer';

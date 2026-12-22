@@ -265,6 +265,172 @@ const fox: LabelDesign = {
   },
 };
 
-export const LABELS = { bear, toucan, whale, fox };
+/** Three heads are better than one. */
+const monkeys: LabelDesign = {
+  shape: { halfWidth: 2.35, halfHeight: 2.75, top: 0.3, bottom: 0.3 },
+  fonts: ['pirata', 'josefin'],
+  paper: '#ecd6a0',
+  draw(pen) {
+    const ink = '#2c1a10';
+    const fur = '#8a4f24';
+    const face = '#f0c088';
+    const red = '#b3261e';
+    pen.circle(0, -84, 150, '#e0bd74');
+    pen.rays(0, -84, 150, 18, '#e8cb8a');
+    // Crossed cutlasses behind.
+    pen.both(() => {
+      pen.line('M -120 64 Q 20 -20 128 -196', 17, '#8d9aa0');
+      pen.line('M -116 58 Q 18 -24 124 -190', 5, '#dfe7e8');
+      pen.line('M -112 32 L -86 74', 12, '#c98a1b');
+      pen.line('M -120 64 L -146 80', 16, ink);
+    });
+
+    const monkey = (turn: number, eye: () => void) => {
+      pen.both(() => {
+        pen.circle(64, -4, 24, fur);
+        pen.circle(64, -4, 14, face);
+      });
+      pen.ellipse(0, 0, 62, 58, fur);
+      pen.at(turn, 0, 0, 1, () => {
+        pen.both(() => pen.circle(20, -8, 25, face));
+        pen.ellipse(0, 28, 42, 29, face);
+        eye();
+        pen.both(() => pen.ellipse(7, 17, 3.6, 2.6, ink));
+      });
+    };
+    const eyes = () =>
+      pen.both(() => {
+        pen.circle(19, -8, 8.5, ink);
+        pen.circle(21.5, -11, 3, '#ffffff');
+      });
+    pen.at(-122, -30, -0.2, 0.86, () =>
+      monkey(-15, () => {
+        eyes();
+        // Whistling, as if it was not there.
+        pen.circle(0, 38, 7, ink);
+      })
+    );
+    pen.at(122, -30, 0.2, 0.86, () =>
+      monkey(15, () => {
+        eyes();
+        pen.line('M -18 34 Q 0 52 18 34', 6, ink);
+      })
+    );
+    pen.at(0, -60, 0, 1.12, () => {
+      monkey(0, () => {
+        pen.circle(-19, -8, 8.5, ink);
+        pen.circle(-16.5, -11, 3, '#ffffff');
+        pen.shape('M 4 -22 H 38 Q 38 6 21 8 Q 4 6 4 -22 Z', ink);
+        pen.shape('M -24 32 Q 0 40 24 32 Q 18 54 0 54 Q -18 54 -24 32 Z', ink);
+        pen.shape('M -17 34 Q 0 40 17 34 L 15 41 Q 0 45 -15 41 Z', '#ffffff');
+      });
+      pen.line('M -56 -36 L 60 -14', 5, ink);
+      // Hat.
+      pen.shape(
+        'M -88 -30 C -76 -62 -52 -96 0 -98 C 52 -96 76 -62 88 -30 C 48 -52 -48 -52 -88 -30 Z',
+        ink
+      );
+      pen.line('M -84 -34 C -48 -55 48 -55 84 -34', 5, '#e2b33c');
+      pen.circle(0, -74, 12, '#fff3d6');
+      pen.shape('M -7 -66 H 7 V -57 H -7 Z', '#fff3d6');
+      pen.both(() => pen.circle(4.8, -74, 3.4, ink));
+      pen.line('M -16 -58 L 16 -50 M 16 -58 L -16 -50', 4, '#fff3d6');
+    });
+
+    pen.shape('M -196 62 Q 0 34 196 62 L 180 100 L 196 146 Q 0 118 -196 146 L -180 100 Z', red);
+    pen.line('M -178 74 Q 0 48 178 74 M -178 132 Q 0 106 178 132', 3, '#f0c35a');
+    pen.text('Pirate Grog', 0, 116, { font: family('pirata'), size: 82, color: '#fff3d6', width: 318 });
+    pen.text('MAY MELT', 0, 190, { font: SMALL, size: 40, color: ink, spacing: 0.16 });
+    pen.text('YOUR MUG', 0, 232, { font: SMALL, size: 40, color: ink, spacing: 0.16 });
+    // Splashes of what is inside.
+    for (const [x, y, r] of [
+      [-186, 182, 13],
+      [-176, 246, 9],
+      [172, -214, 20],
+      [146, -234, 9],
+      [184, 226, 14],
+      [-178, -190, 12],
+    ] as const) {
+      pen.circle(x, y, r + 5, '#5b3a17');
+      pen.circle(x, y, r, '#7f9420');
+      pen.circle(x - r * 0.3, y - r * 0.3, r * 0.25, '#d5e08a');
+    }
+  },
+};
+
+/** Royalty: it makes the slime itself. */
+const snail: LabelDesign = {
+  shape: { halfWidth: 2.4, halfHeight: 2.65, top: 0.7, bottom: 2.4 },
+  fonts: ['chango', 'josefin'],
+  paper: '#4b1a94',
+  draw(pen) {
+    const slime = '#a6ff2b';
+    const dark = '#2a0c5c';
+    const shell = '#ff4f9a';
+    pen.circle(0, -34, 178, '#5d25b4');
+    pen.rays(0, -34, 300, 16, '#5522a6');
+
+    // Slug trail, body and tail.
+    pen.shape(
+      'M -178 74 Q -150 56 -110 62 H 150 Q 184 60 190 78 Q 150 90 0 88 Q -140 92 -178 74 Z',
+      '#d8ff7a'
+    );
+    pen.shape(
+      'M -168 70 C -120 66 -96 30 -40 28 C 20 26 52 34 70 6 C 84 -20 74 -58 86 -84 C 98 -112 146 -108 154 -72 C 164 -26 150 72 96 74 Z',
+      slime
+    );
+    pen.shape(
+      'M -120 70 C -60 52 40 66 92 50 C 118 40 128 10 132 -20 C 144 20 140 72 96 74 Z',
+      '#7fdc12'
+    );
+    // Shell.
+    pen.circle(-26, -26, 76, dark);
+    pen.circle(-26, -26, 70, shell);
+    pen.line(
+      'M 30 -24 A 54 54 0 1 1 -28 -78 A 42 42 0 0 1 12 -30 A 34 34 0 1 1 -30 -62 A 22 22 0 0 1 -8 -28 A 15 15 0 1 1 -26 -42',
+      11,
+      '#ffd0e4'
+    );
+    pen.ellipse(-64, -66, 15, 8, '#ffffff', -0.8);
+    // Eyes on stalks.
+    pen.line('M 104 -92 Q 88 -118 70 -134 M 138 -92 Q 152 -118 172 -130', 13, slime);
+    for (const [x, y] of [
+      [66, -142],
+      [178, -137],
+    ] as const) {
+      pen.circle(x, y, 21, '#ffffff');
+      pen.circle(x + 4, y + 3, 11, dark);
+      pen.circle(x + 8, y - 1, 4, '#ffffff');
+    }
+    // Smile, tongue and cheek.
+    pen.shape('M 92 -46 Q 124 -30 152 -52 Q 150 -14 122 -14 Q 98 -16 92 -46 Z', dark);
+    pen.shape('M 108 -26 Q 124 -38 140 -28 Q 142 6 126 8 Q 112 6 108 -26 Z', shell);
+    pen.circle(92, -60, 9, '#ffb03a');
+    // Crown.
+    pen.at(121, -99, 0.06, 0.86, () => {
+      pen.shape('M -30 0 L -36 -40 L -16 -22 L 0 -50 L 16 -22 L 36 -40 L 30 0 Z', '#ffc928');
+      pen.shape('M -30 0 L -31 -9 H 31 L 30 0 Z', '#e89a0c');
+      pen.circle(0, -52, 6, shell);
+    });
+
+    pen.text('Slurp!', 0, 172, { font: family('chango'), size: 104, color: dark, width: 392 });
+    pen.text('Slurp!', 0, 164, { font: family('chango'), size: 104, color: slime, width: 392 });
+    pen.text('GLOWING GOO', 0, 212, {
+      font: SMALL,
+      size: 30,
+      color: '#ffffff',
+      spacing: 0.14,
+      width: 236,
+    });
+    // Slime running down from the top.
+    pen.shape(
+      'M -250 -290 H 250 V -160 Q 226 -138 212 -166 V -196 Q 206 -232 176 -236 Q 120 -242 60 -238 Q 44 -238 42 -212 V -190 Q 28 -170 14 -190 V -214 Q 10 -236 -12 -236 Q -40 -236 -44 -206 V -152 Q -60 -128 -76 -152 V -210 Q -80 -232 -100 -232 Q -122 -232 -126 -204 V -178 Q -140 -158 -154 -178 V -200 Q -160 -222 -182 -216 Q -204 -206 -206 -150 Q -222 -124 -250 -150 Z',
+      slime
+    );
+    pen.line('M -64 -196 V -160 M 24 -210 V -196 M -144 -204 V -184', 6, '#e4ff9c');
+  },
+};
+
+export const LABELS = { bear, toucan, whale, fox, monkeys, snail };
 
 export type LabelName = keyof typeof LABELS;

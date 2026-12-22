@@ -40,7 +40,7 @@ import {
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import { cells } from './noise';
+import { cells, smoothNoise } from './noise';
 
 type Vec3 = THREE.Node<'vec3'>;
 type Float = THREE.Node<'float'>;
@@ -70,6 +70,15 @@ export class BottleOptics {
   readonly liquidAbsorption = uniform(new THREE.Vector3());
   /** Light the liquid gives back per cm, for the ones too dense or cloudy to see through. */
   readonly liquidGlow = uniform(new THREE.Vector3());
+  /** How uneven that light is, 0..1. */
+  readonly swirl = uniform(0);
+  /** 0 for soft clouds, 1 for distinct lumps, as in a lava lamp. */
+  readonly lumpy = uniform(0);
+  /** Smoke in the air above the liquid: colour, and density per cm. */
+  readonly fumes = uniform(new THREE.Vector4());
+  /** Up in the bottle's frame, and how high the liquid reaches along it. */
+  readonly surfaceUp = uniform(new THREE.Vector4(0, 1, 0, 12));
+  readonly time = uniform(0);
   /** Colour of the foam where it is thin and wet, and where it is thick. */
   readonly foamThin = uniform(new THREE.Color());
   readonly foamThick = uniform(new THREE.Color());
@@ -126,13 +135,20 @@ export class BottleOptics {
         });
 
       // Travel through the current medium.
-      If(inGlass, () => {
+      const travel = If(inGlass, () => {
         light.mulAssign(exp(this.glassAbsorption.mul(stride.negate())));
       }).ElseIf(medium.equal(LIQUID), () => {
-        color.addAssign(light.mul(this.liquidGlow).mul(stride));
+        const glow = this.liquidGlow.mul(stride).toVar();
+        if (options.toWorld) this.shapeGlow(q, glow);
+        color.addAssign(light.mul(glow));
         light.mulAssign(exp(this.liquidAbsorption.mul(stride.negate())));
         if (options.toWorld) this.shadeFoam(q, nextContent.y, stride, light, color, options.toWorld);
       });
+      if (options.toWorld) {
+        travel.ElseIf(this.fumes.w.greaterThan(0), () => {
+          this.crossFumes(q, stride, light, color);
+        });
+      }
 
       If(next.equal(medium), () => {
         p.assign(q);
@@ -216,6 +232,32 @@ export class BottleOptics {
       });
     });
     return { position: p, direction: d, light, color, escaped: medium.equal(OUTSIDE) };
+  }
+
+  /** Makes the light of a cloudy liquid uneven. */
+  private shapeGlow(p: Vec3, glow: Vec3): void {
+    If(this.swirl.greaterThan(0), () => {
+      const drift = vec3(this.time.mul(0.06), this.time.mul(-0.2), this.time.mul(0.05));
+      const noise = smoothNoise(p.mul(vec3(0.62, 0.45, 0.62)).add(drift)).toVar();
+      const clouds = noise.mul(1.6);
+      // Lumps that shine in a darker syrup, and turn yellow where they are brightest.
+      const lumps = smoothstep(-0.02, 0.3, noise).mul(2.6).sub(0.75).toVar();
+      glow.mulAssign(mix(clouds, lumps, this.lumpy).mul(this.swirl).add(1));
+      glow.x.mulAssign(max(lumps, 0).mul(this.lumpy).add(1));
+    });
+  }
+
+  /** Wisps that rise from the liquid and thin out on their way up. */
+  private crossFumes(p: Vec3, stride: Float, light: Vec3, color: Vec3): void {
+    const up = this.surfaceUp.xyz;
+    const height = max(dot(p, up).sub(this.surfaceUp.w), 0).toVar();
+    const wisps = smoothNoise(p.mul(1.15).sub(up.mul(this.time.mul(1.3))));
+    const density = smoothstep(-0.15, 0.5, wisps)
+      .mul(exp(height.mul(-0.16)))
+      .mul(this.fumes.w);
+    const cover = density.mul(stride).negate().exp().oneMinus().toVar();
+    color.addAssign(light.mul(this.fumes.xyz).mul(cover));
+    light.mulAssign(cover.oneMinus());
   }
 
   /** Bends the ray through the bubble in the current cell, if it meets one. */

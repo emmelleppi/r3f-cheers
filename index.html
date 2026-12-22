@@ -48,6 +48,8 @@
       #preloader[data-drink='cola'] { --glass: #d5e8dc; --liquid: #54210f; --deep: #3d150a; --foam: #dfbd90; --cap: #cf3226; --head: 1; }
       #preloader[data-drink='water'] { --glass: #d3e9f0; --liquid: #a5d8ea; --deep: #86c6de; --foam: #eefafd; --cap: #3f86c4; --head: 0.15; }
       #preloader[data-drink='wine'] { --glass: #b5cd97; --liquid: #74102a; --deep: #580a1f; --foam: #8f2340; --cap: #5a1022; --head: 0.15; }
+      #preloader[data-drink='grog'] { --glass: #ddd6ae; --liquid: #5f6f18; --deep: #46530f; --foam: #b9b974; --cap: #a4562a; --head: 0.8; }
+      #preloader[data-drink='slurp'] { --glass: #d3f0d3; --liquid: #6fe61e; --deep: #2fae10; --foam: #b4ff52; --cap: #7b2fd6; --head: 0.5; }
       #preloader[data-state='ready'] { opacity: 0; visibility: hidden; pointer-events: none; }
       /* 1 --cm is one centimetre of the scene, seen by its camera. */
       .pour { --cm: min(3.16cqh, 5.58cqw); position: absolute; left: 50%; top: calc(50% - 9.35 * var(--cm)); width: calc(6.2 * var(--cm)); height: calc(20.9 * var(--cm)); translate: -50% 0; transform-origin: 50% 100%; animation: arrive 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
@@ -71,6 +73,8 @@
       .blob { position: absolute; width: var(--d); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; animation: pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
       @keyframes pop { from { transform: scale(0); } }
       .pour__label::after { counter-reset: count var(--count); content: counter(count); }
+      #preloader[data-drink='grog'] .pour__label { width: calc(4.4 * var(--cm)); aspect-ratio: 0.86; bottom: calc(2.9 * var(--cm)); border-radius: 6%; background: #ecd6a0; box-shadow: inset 0 0 0 calc(0.16 * var(--cm)) #5b3a17; color: #2c1a10; }
+      #preloader[data-drink='slurp'] .pour__label { aspect-ratio: 0.9; bottom: calc(2.8 * var(--cm)); border-radius: 15% 15% 50% 50%; background: #4b1a94; box-shadow: inset 0 calc(0.7 * var(--cm)) 0 #a6ff2b; color: #a6ff2b; }
       @keyframes arrive { from { transform: translateY(6%) scale(0.92, 0.88); opacity: 0; } }
       @keyframes drift { to { transform: translateX(-50%); } }
       @keyframes rise { from { transform: translateY(calc(6 * var(--cm))) scale(0.5); } to { transform: translateY(0); opacity: 0; } }

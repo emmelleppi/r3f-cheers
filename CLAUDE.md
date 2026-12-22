@@ -20,10 +20,12 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 - WebGPU obbligatorio: senza, si mostra un messaggio. Nessun fallback WebGL.
 - Risoluzione e qualità statiche, scelte all'avvio. Niente materiali PBR o luci di three, niente `mx_noise` nei fragment.
 - Bottiglia originale (non la sagoma Coca-Cola), tappo sempre chiuso. Stappare e versare: escluso per ora.
-- Quattro bevande in `src/scenes/sceneConfig.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale.
+- Sei bevande in `src/scenes/sceneConfig.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale. Quattro vere e due di
+  fantasia: Pirate Grog (omaggio a Monkey Island: fumi, sfrigolio, etichetta corrosa) e Slurp! (omaggio allo Slurm di Futurama, che è
+  un marchio: nome e lumaca sono originali). Quello che solo loro fanno sta in `magic`, spento nelle altre, dove costa meno dell'1% del frame.
 - Niente Rapier: pesava 1 MB per un solo corpo contro sei piani. Il corpo rigido è in `physics/body.ts`.
 - Etichette in inglese, una serie con un animale per bevanda: Honey Bear (lager), Toucan (lime cola), Little Whale (acqua),
-  Night Fox (vino). Ognuna ha la sua forma. Pochi testi e grandi: sul telefono l'etichetta è larga circa 90 px.
+  Night Fox (vino), tre scimmie pirata (grog), lumaca con la corona (slurp). Ognuna ha la sua forma. Pochi testi e grandi: sul telefono l'etichetta è larga circa 90 px.
 - Vino: opaco, lo sfondo non deve passare, e niente condensa (un rosso non si serve freddo). `body` in `sceneConfig.ts` è il colore
   proprio del liquido, per quelli densi o torbidi: somma luce a ogni passo, quasi gratis.
 - Caricamento: tutto in `index.html`, senza JavaScript. Sagoma da `profile.ts`, sovrapposta alla bottiglia 3D: se cambiano camera o
@@ -36,7 +38,7 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm test`, `pnpm golden` (confronto al pixel, desktop e telefono), `pnpm smoke:release`,
 `pnpm bench`, `pnpm og:update`. `assets/bottle/build.sh` rigenera `public/bottle.glb`, serve Baku.
 
-URL in produzione: `?profile`, `?stats`, `?quality=low|medium|high`, `?drink=beer|cola|water|wine`, `?dpr`, `?scale`.
+URL in produzione: `?profile`, `?stats`, `?quality=low|medium|high`, `?drink=beer|cola|water|wine|grog|slurp`, `?dpr`, `?scale`.
 Solo in sviluppo: `?debug` (Tweakpane), `?debug&particles` (particelle grezze), `?fixTime`, `?hideUi`.
 In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine.step(1/60)` avanzano a mano.
 
@@ -57,7 +59,7 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `physics/phone.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
 | `audio/sound.ts` | Colpi, sciabordio, frizzare, su `engine.audio` |
 | `ui/controls.ts` | Pulsanti in basso |
-| `label/designs.ts` | Le quattro etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
+| `label/designs.ts` | Le etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
 | `label/label.ts` | Etichetta incollata: canvas → texture, sagoma, davanti e retro |
 | `label/pen.ts`, `label/fonts.ts` | Aiuti per disegnare (testo ad arco, specchio), font scaricati da noi |
 | `fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |

@@ -11,6 +11,9 @@ importers:
       '@fontsource/abril-fatface':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource/chango':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource/fredoka':
         specifier: 5.3.1
         version: 5.3.1
@@ -18,6 +21,9 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/lilita-one':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/pirata-one':
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/shrikhand':
@@ -131,6 +137,9 @@ packages:
   '@fontsource/abril-fatface@5.3.1':
     resolution: {integrity: sha512-YpdrHgEDl2vhUW5hfylpkHvqzAAchMdVEIp8vUm4OGMsSW+CoIM8Mkv9W09O2WkSTPleJ8VxDYlCnjyC6V3Faw==}
 
+  '@fontsource/chango@5.3.1':
+    resolution: {integrity: sha512-T2CJSlKmocnh3dBm92xEeQuq0DALu/foksRjOEr3I+2AtmevEJsPaBisZDkIjEsaKn9HbjA0zSft8OJ6jIg0AA==}
+
   '@fontsource/fredoka@5.3.1':
     resolution: {integrity: sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g==}
 
@@ -139,6 +148,9 @@ packages:
 
   '@fontsource/lilita-one@5.3.1':
     resolution: {integrity: sha512-L/RE6BZiqJt75wu6A4a2Np1FONioWxEONPS1n67PuhusLZb5RnHZww9rog+IlVC4WLDmlMp6PZBKvcoPgrpuVA==}
+
+  '@fontsource/pirata-one@5.3.1':
+    resolution: {integrity: sha512-+6+OJsJJefD/NDa2uXmY3/OGv4xRnAytRAwTIGrZPsdfOxKKZg/gY5zX52oQkkvF1sft4amvkfAxgs4FD0QlNA==}
 
   '@fontsource/shrikhand@5.3.1':
     resolution: {integrity: sha512-tla7NqpUaY+IwHzmMsNksON8L8f3UTpcr5MRYxDQxZjd0g7undU801m8SYndk+g9lDUBvkUp5yjDj9iA95BvBw==}
@@ -637,11 +649,15 @@ snapshots:
 
   '@fontsource/abril-fatface@5.3.1': {}
 
+  '@fontsource/chango@5.3.1': {}
+
   '@fontsource/fredoka@5.3.1': {}
 
   '@fontsource/josefin-sans@5.3.1': {}
 
   '@fontsource/lilita-one@5.3.1': {}
+
+  '@fontsource/pirata-one@5.3.1': {}
 
   '@fontsource/shrikhand@5.3.1': {}
 

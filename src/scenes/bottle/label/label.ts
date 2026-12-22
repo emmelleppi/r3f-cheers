@@ -1,5 +1,19 @@
 import { smoothNoise } from '@bottle/materials/noise';
-import { atan, Fn, float, length, max, min, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import {
+  atan,
+  Fn,
+  float,
+  If,
+  length,
+  max,
+  min,
+  mix,
+  smoothstep,
+  texture,
+  uniform,
+  vec2,
+  vec3,
+} from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { LABELS, type LabelDesign, type LabelName } from './designs';
 import { loadFonts } from './fonts';
@@ -32,6 +46,8 @@ export class Label {
   readonly amount = uniform(1);
   /** Half width, half height, radius of the corners at the top and at the bottom, cm. */
   private readonly shape = uniform(new THREE.Vector4());
+  /** How far the edge has been eaten away, cm. */
+  readonly corroded = uniform(0);
   private readonly canvas = document.createElement('canvas');
   private readonly map: THREE.CanvasTexture;
   private wanted: LabelName;
@@ -76,7 +92,12 @@ export class Label {
     const q = at.abs().sub(this.shape.xy).add(corner).toVar();
     const box = length(max(q, 0))
       .add(min(max(q.x, q.y), 0))
-      .sub(corner);
+      .sub(corner)
+      .toVar();
+    If(this.corroded.greaterThan(0), () => {
+      const bites = smoothNoise(p.mul(1.9)).add(smoothNoise(p.mul(5.3)).mul(0.5));
+      box.addAssign(max(bites.add(0.35), 0).mul(this.corroded));
+    });
     return box.add(this.amount.oneMinus().mul(100));
   });
 
@@ -86,8 +107,16 @@ export class Label {
     const fibres = smoothNoise(p.mul(vec3(22, 60, 22)))
       .mul(0.025)
       .add(1);
-    const edge = smoothstep(0, -0.05, this.distance(p)).mul(0.12).add(0.88);
-    return texture(this.map, uv).rgb.mul(fibres).mul(edge);
+    const within = this.distance(p).negate().toVar();
+    const edge = smoothstep(0, 0.05, within).mul(0.12).add(0.88);
+    // Acid leaves it brown before it eats it.
+    const burnt = this.corroded
+      .greaterThan(0)
+      .select(smoothstep(this.corroded.mul(2).add(0.001), 0, within), float(0));
+    const ink = texture(this.map, uv).rgb;
+    return mix(ink, vec3(0.05, 0.022, 0.008), burnt.mul(0.85))
+      .mul(fibres)
+      .mul(edge);
   }
 
   /** The glued side, seen through the bottle. */
