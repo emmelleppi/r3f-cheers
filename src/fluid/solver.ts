@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, Return, abs, atomicAdd, atomicExchange, atomicLoad, clamp, cross, dot, float, floor, fract, instanceIndex,
+  Fn, If, Loop, Return, abs, atomicAdd, atomicExchange, atomicLoad, clamp, cross, dot, exp, float, floor, fract, instanceIndex,
   instancedArray, int, ivec3, max, min, mix, smoothstep, uniform, vec3, vec4,
 } from 'three/tsl';
 import { cavityNormal, glassDistances } from '../bottle/shape';
@@ -52,6 +52,8 @@ export class FluidSolver {
   readonly gravity = uniform(new THREE.Vector3(0, -250, 0));
   readonly spin = uniform(new THREE.Vector3());
   readonly spinRate = uniform(new THREE.Vector3());
+  /** How quickly sloshing dies out, 1/s. Stands in for the friction at the glass. */
+  readonly drag = uniform(0.7);
   readonly foamAmount = uniform(1);
   /** 0..1, how much gas shaking has freed. */
   readonly fizz = uniform(0);
@@ -523,7 +525,8 @@ export class FluidSolver {
 
       const v = vec3(0).toVar();
       // Foam is stiff: it moves with the flow but does not swirl.
-      const keep = foam.mul(-0.6).add(1);
+      const keep = foam.mul(-0.6).add(0.97);
+      const slow = exp(this.drag.mul(foam.mul(4).add(1)).mul(this.dt).negate()).toVar();
       AXES.forEach((axis, a) => {
         const c = vec3(0).toVar();
         this.corners(grid, FACE[a]!, (index, weight, _delta, gradient) => {
@@ -533,6 +536,8 @@ export class FluidSolver {
         });
         this.affine.element(instanceIndex.mul(3).add(a)).assign(vec4(c.mul(keep), 0));
       });
+
+      v.mulAssign(slow);
 
       // Midpoint step.
       const limit = float(10 * H).div(this.dt);

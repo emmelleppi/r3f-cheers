@@ -4,6 +4,9 @@ import { Fn, abs, float, mix, normalWorldGeometry, smoothstep, vec3 } from 'thre
 type Vec3 = THREE.Node<'vec3'>;
 type Float = THREE.Node<'float'>;
 
+/** Direction towards the key light. */
+export const LIGHT = new THREE.Vector3(-0.5, 1, 0.4).normalize();
+
 /** Soft-edged rectangle centred on (a, b) in the plane coordinates (u, v). */
 const panel = (u: Float, v: Float, a: number, b: number, w: number, h: number, soft: number) =>
   smoothstep(w, w - soft, abs(u.sub(a))).mul(smoothstep(h, h - soft, abs(v.sub(b))));
@@ -22,7 +25,7 @@ export const studio = Fn(([dir]: [Vec3]) => {
 
   const sky = mix(vec3(0.5, 0.49, 0.47), vec3(0.72, 0.76, 0.82), smoothstep(-0.6, 0.8, d.y));
   const flags = smoothstep(0.62, 0.92, abs(d.x)).mul(0.86).oneMinus();
-  const room = mix(float(1), float(0.32), front);
+  const room = mix(float(1), float(0.45), front);
 
   const key = panel(u, v, -1.05, 0.55, 0.42, 1.35, 0.06).mul(7.0);
   const strip = panel(u, v, 1.5, 0.35, 0.14, 1.5, 0.05).mul(4.5);

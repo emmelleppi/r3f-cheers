@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { screenUV, smoothstep } from 'three/tsl';
+import { mix, screenUV, smoothstep, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { params } from './core/params';
 import { createPipeline } from './core/post';
+import { Caustics } from './effects/caustics';
 import { createParticleView } from './fluid/debug';
 import { LiquidProbe } from './fluid/probe';
 import { FluidSolver } from './fluid/solver';
@@ -25,6 +26,7 @@ export class App {
   readonly probe: LiquidProbe;
   readonly surface: LiquidSurface;
   readonly optics: BottleOptics;
+  readonly caustics: Caustics;
   /** Frames can be stepped by hand in tests. */
   paused = false;
 
@@ -57,14 +59,16 @@ export class App {
     this.scene.backgroundNode = this.backdrop.color(screenUV);
     this.scene.environment = createStudioEnvironment(renderer);
 
-    const behind: Behind = (uv, ground) =>
-      this.backdrop.color(uv).mul(smoothstep(1, 6, ground.xz.length()).mul(0.3).add(0.7));
-    this.scene.add(createFloor(behind));
-
     this.solver = new FluidSolver(renderer, { level: 12, particlesPerCell: 6, pressureIterations: 18 });
     this.probe = new LiquidProbe(renderer, this.solver);
     this.surface = new LiquidSurface(renderer, this.solver);
     this.optics = new BottleOptics(this.surface);
+    this.caustics = new Caustics(renderer, this.optics);
+
+    // Points above the floor belong to the wall, which the bottle does not darken.
+    const behind: Behind = (uv, ground) =>
+      this.backdrop.color(uv).mul(mix(this.caustics.sample(ground), vec3(1), smoothstep(0.05, 0.3, ground.y)));
+    this.scene.add(createFloor(behind));
 
     const part = (name: string) => (model.getObjectByName(name) as THREE.Mesh).geometry;
     const traced = this.optics.createMaterial(behind);
@@ -136,6 +140,7 @@ export class App {
     this.interior.quaternion.copy(this.bottle.quaternion);
 
     this.surface.update();
+    this.caustics.update(this.bottle);
     this.renderer.setRenderTarget(this.interiorTarget);
     this.renderer.render(this.interiorScene, this.camera);
     this.renderer.setRenderTarget(null);
