@@ -8,9 +8,9 @@ import { Condensation } from '@bottle/effects/condensation';
 import { Lace } from '@bottle/effects/lace';
 import { Puddle } from '@bottle/effects/puddle';
 import { createParticleView } from '@bottle/fluid/debug';
-import { CELLS } from '@bottle/fluid/grid';
+import { CELLS, SEEDED_FOAM } from '@bottle/fluid/grid';
 import { LiquidProbe } from '@bottle/fluid/probe';
-import { FluidSolver } from '@bottle/fluid/solver';
+import { FluidSolver, FOAM_SWELL } from '@bottle/fluid/solver';
 import { LiquidSurface } from '@bottle/fluid/surface';
 import { Label } from '@bottle/label';
 import { CapMaterial } from '@bottle/materials/cap';
@@ -39,6 +39,9 @@ const MAX_STEPS = 4;
 const ROUGH_ACCELERATION = 500;
 const ROUGH_SPIN = 5;
 const ROUGH_STEPS = 60;
+/** Steps of the liquid before the first frame. */
+const SETTLE_STEPS = 60;
+const SETTLE_BATCH = 10;
 /** Frames of the condensation simulated before the first one is shown. */
 const COLD_FRAMES = 420;
 const COLD_BATCH = 30;
@@ -147,7 +150,7 @@ export class BottleScene implements SceneController {
     scene.backgroundNode = this.backdrop.color(screenUV);
 
     this.label = disposer.add(new Label(DRINKS[state.drink].label));
-    this.solver = new FluidSolver({ level, ...QUALITY }, disposer);
+    this.solver = new FluidSolver({ level, head: DRINKS[state.drink].head, ...QUALITY }, disposer);
     this.surface = new LiquidSurface(this.solver, disposer);
     this.probe = disposer.add(new LiquidProbe(renderer, this.solver, disposer));
     this.bubbles = new Bubbles(this.solver, this.surface, disposer);
@@ -269,7 +272,12 @@ export class BottleScene implements SceneController {
       if (speed > 45 && this.phone.active) navigator.vibrate?.(Math.min(30, speed / 5));
     };
     probe.onRead = () => {
-      physics.setLiquid(probe.volume * 1.01, probe.center);
+      // Foam takes room but weighs nothing.
+      physics.setLiquid((probe.volume * 1.01) / (1 + FOAM_SWELL * probe.foam), probe.center);
+      const { foamLimit, head } = DRINKS[state.drink];
+      const thinnest = Math.max(1e-3, (SEEDED_FOAM * head) / LOOK.level);
+      this.solver.foamFeed.value = head > 0 ? 6 * Math.max(0, 1 - probe.foam / thinnest) : 0;
+      this.solver.foamRoom.value = THREE.MathUtils.clamp(2 - (2 * probe.foam) / foamLimit, 0, 1);
       this.slosh = Math.max(this.slosh, Math.min(1, Math.max(0, probe.speed - 1.5) / 28));
     };
   }
@@ -288,6 +296,17 @@ export class BottleScene implements SceneController {
         return this.backend.gpuIdle();
       },
     });
+    // The foam swells and the surface settles before anyone sees them.
+    for (let done = 0; done < SETTLE_STEPS; done += SETTLE_BATCH) {
+      warmup.add({
+        label: 'liquid',
+        run: () => {
+          for (let i = 0; i < SETTLE_BATCH; i++)
+            renderer.compute(this.solver.passes as THREE.ComputeNode[]);
+          return this.backend.gpuIdle();
+        },
+      });
+    }
     // The bottle has already been out of the fridge for a while.
     for (let done = 0; done < COLD_FRAMES; done += COLD_BATCH) {
       warmup.add({

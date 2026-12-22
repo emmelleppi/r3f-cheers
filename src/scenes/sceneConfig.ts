@@ -10,8 +10,13 @@ export interface Drink {
   readonly capColor: string;
   /** Dissolved gas, 1 = beer. */
   readonly gas: number;
+  /** How much foam shaking and bursting bubbles make. */
   readonly foam: number;
-  /** How quickly the foam collapses, 1 = beer. */
+  /** Share of the liquid that can turn into foam, 0..1. */
+  readonly foamLimit: number;
+  /** Centimetres of liquid that always stay foam at the top, also when nobody shakes the bottle. */
+  readonly head: number;
+  /** How quickly the foam collapses. */
   readonly foamDecay: number;
   /** Foam that stays on the glass. */
   readonly lace: number;
@@ -55,8 +60,10 @@ export const DRINKS = {
     glassColor: '#9fd8b4',
     capColor: '#d9a520',
     gas: 1,
-    foam: 1,
-    foamDecay: 1,
+    foam: 3.2,
+    foamLimit: 0.16,
+    head: 0.85,
+    foamDecay: 0.6,
     lace: 1,
     foamThin: '#efd5a0',
     foamThick: '#fcf6e8',
@@ -79,8 +86,10 @@ export const DRINKS = {
     glassColor: '#cfe9da',
     capColor: '#c4281f',
     gas: 1.7,
-    foam: 1.2,
-    foamDecay: 5,
+    foam: 4.5,
+    foamLimit: 0.15,
+    head: 0.6,
+    foamDecay: 1.7,
     lace: 0,
     foamThin: '#b07a45',
     foamThick: '#e3c49b',
@@ -104,6 +113,8 @@ export const DRINKS = {
     capColor: '#3f86c4',
     gas: 2,
     foam: 0.5,
+    foamLimit: 0.06,
+    head: 0,
     foamDecay: 14,
     lace: 0,
     foamThin: '#e8f3f6',
@@ -122,12 +133,14 @@ export const DRINKS = {
   },
   wine: {
     name: 'Red wine',
-    liquidColor: '#a80f2c',
-    depth: 4.6,
+    liquidColor: '#b00a26',
+    depth: 2.6,
     glassColor: '#8fae6c',
     capColor: '#4a0d1a',
     gas: 0,
     foam: 0.35,
+    foamLimit: 0.06,
+    head: 0,
     foamDecay: 6,
     lace: 0,
     foamThin: '#a8455b',

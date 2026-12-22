@@ -64,8 +64,13 @@ const FACE = [vec3(0, 0.5, 0.5), vec3(0.5, 0, 0.5), vec3(0.5, 0.5, 0)];
 
 const unit = (axis: number) => ivec3(axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0);
 
+/** How much more room foam takes than the liquid it is made of. */
+export const FOAM_SWELL = 1.5;
+
 export interface SolverOptions {
   level: number;
+  /** Centimetres of it that start as foam. */
+  head: number;
   particlesPerCell: number;
   pressureIterations: number;
 }
@@ -98,6 +103,10 @@ export class FluidSolver {
   readonly drag = uniform(0.7);
   private readonly tick = uniform(0);
   readonly foamAmount = uniform(1);
+  /** 1 while there is room for more foam, 0 when the drink cannot make any more. */
+  readonly foamRoom = uniform(1);
+  /** Foam that forms at the top on its own, 1/s, while the head is thinner than it should be. */
+  readonly foamFeed = uniform(0);
   /** How quickly foam collapses, 1 = beer. */
   readonly foamDecay = uniform(1);
   /** 0..1, how much gas shaking has freed. */
@@ -117,7 +126,7 @@ export class FluidSolver {
   readonly passes: readonly THREE.ComputeNode[];
 
   constructor(options: SolverOptions, disposer: Disposer) {
-    const seeds = seedParticles(options.level, options.particlesPerCell);
+    const seeds = seedParticles(options.level, options.particlesPerCell, options.head);
     this.count = seeds.length / 4;
     this.restDensity = options.particlesPerCell;
 
@@ -230,7 +239,7 @@ export class FluidSolver {
       });
 
       // Foamy liquid takes more room, so the level rises as the head builds up.
-      const volume = foam.mul(1.5).add(1);
+      const volume = foam.mul(FOAM_SWELL).add(1);
       this.corners(grid, vec3(0.5), (index, weight) => {
         const slot = index.mul(SLOTS).add(6);
         const share = weight.mul(volume);
@@ -684,11 +693,17 @@ export class FluidSolver {
       const burst = float(atomicLoad(this.foamSource.element(cellIndex(cell.x, cell.y, cell.z)))).div(
         FIXED
       );
-      const gain = whipped.add(burst.mul(40 * (TUNED_H / H) ** 3)).mul(this.foamAmount);
+      const gain = whipped
+        .add(burst.mul(40 * (TUNED_H / H) ** 3))
+        .mul(this.foamAmount)
+        .mul(this.foamRoom)
+        .toVar();
+      // The head grows from the surface down, into the liquid that touches it.
+      gain.addAssign(max(surface, smoothstep(0.12, 0.4, froth)).mul(this.foamFeed));
       foam.addAssign(gain.mul(foam.oneMinus()).mul(this.dt));
       // The liquid drains out of dense foam, which keeps it together as a head.
       const drained = froth.sub(0.22).mul(foam).mul(foam.oneMinus()).mul(1.9);
-      foam.addAssign(drained.mul(this.dt).mul(this.foamAmount.min(1)));
+      foam.addAssign(drained.mul(this.dt).mul(this.foamAmount.min(1)).mul(this.foamRoom));
       const decay = mix(float(0.22), float(0.035), smoothstep(0.12, 0.5, foam))
         .add(surface.mul(0.12))
         .mul(this.foamDecay);

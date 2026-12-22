@@ -84,6 +84,9 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 
 - **Costo nel tracciamento:** quello che sta dentro `trace` si ripete fino a 190 volte per pixel (50 su `low`). Il rumore procedurale lì
   portava un frame a 51 ms con la schiuma: usare `cells` e `smoothNoise` e mettere i calcoli pesanti dentro `If`.
+- La schiuma si alimenta da sola: senza il tetto (`foamLimit` → `foamRoom`, dalla quota letta da `probe.foam`) in qualità alta
+  l'intera bottiglia diventa spuma e non torna indietro. `head` è la testa minima, mantenuta da `foamFeed`.
+  Provare i cambi di schiuma su tutti e tre i livelli, scuotendo.
 - Le forze apparenti sono limitate in `setMotion`: oltre, la pressione non converge e il liquido perde volume.
 - Niente calcoli pesanti all'avvio in JavaScript: l'SDF della sagoma bloccava la pagina 0.7 s su M4 Max.
 - Ogni risorsa GPU va registrata nel `Disposer`. Ogni nuovo gruppo di passi va in uno stage, o il profiler non lo vede.
@@ -93,7 +96,7 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 
 - Costo di ogni livello nella tabella di `docs/PROJECT_SPEC.md`; pronta in 1.0 s in formato telefono.
 - JavaScript 370 kB compresso, modello 126 kB. Profiler in un file a parte, scaricato solo con `?profile`.
-- Volume a riposo: 254.9 cm³ `high`, 245 `low`. Dopo gli scossoni torna lì, più l'espansione della schiuma residua.
+- Volume a riposo senza schiuma: 254.9 cm³ `high`, 244 `low`; con la testa della birra 278 e 268. Dopo gli scossoni torna lì, più l'espansione della schiuma residua.
 
 ## Strumenti su questa macchina
 

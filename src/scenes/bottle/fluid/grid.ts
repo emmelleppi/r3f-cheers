@@ -105,8 +105,14 @@ export function buildOpenness(): Float32Array {
   return result;
 }
 
-/** Jittered particles filling the cavity up to `level`, packed as xyz + foam. */
-export function seedParticles(level: number, perCell: number): Float32Array {
+/** How foamy the head is at the start, 0..1. */
+export const SEEDED_FOAM = 0.85;
+
+/**
+ * Jittered particles filling the cavity up to `level`, packed as xyz + foam.
+ * The last `head` centimetres are already foam, which then swells.
+ */
+export function seedParticles(level: number, perCell: number, head: number): Float32Array {
   const spacing = H / Math.cbrt(perCell);
   const points: number[] = [];
   const random = createRandom(1);
@@ -115,7 +121,7 @@ export function seedParticles(level: number, perCell: number): Float32Array {
       for (let x = ORIGIN.x + spacing / 2; x < -ORIGIN.x; x += spacing) {
         if (cavityDistance(x, y, z) > -spacing * 0.45) continue;
         const jitter = () => (random() - 0.5) * spacing * 0.6;
-        points.push(x + jitter(), y + jitter(), z + jitter(), 0);
+        points.push(x + jitter(), y + jitter(), z + jitter(), y > level - head ? SEEDED_FOAM : 0);
       }
     }
   }
