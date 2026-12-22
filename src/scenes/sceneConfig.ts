@@ -14,10 +14,14 @@ export interface Drink {
   readonly foam: number;
   /** Share of the liquid that can turn into foam, 0..1. */
   readonly foamLimit: number;
-  /** Centimetres of liquid that always stay foam at the top, also when nobody shakes the bottle. */
+  /** Centimetres of liquid that are foam when it has just been poured, and once the head is gone. */
   readonly head: number;
-  /** How quickly the foam collapses. */
-  readonly foamDecay: number;
+  readonly film: number;
+  /** Seconds the head takes to lose about two thirds of its height. */
+  readonly foamLife: number;
+  /** Bubbles in the foam: their size in cm, and how much the liquid shows between them, 0..1. */
+  readonly bubbleSize: number;
+  readonly bubbleGaps: number;
   /** Foam that stays on the glass. */
   readonly lace: number;
   readonly foamThin: string;
@@ -63,10 +67,13 @@ export const DRINKS = {
     foam: 3.2,
     foamLimit: 0.16,
     head: 0.85,
-    foamDecay: 0.6,
+    film: 0.1,
+    foamLife: 9,
+    bubbleSize: 0.05,
+    bubbleGaps: 0.12,
     lace: 1,
-    foamThin: '#efd5a0',
-    foamThick: '#fcf6e8',
+    foamThin: '#f6cf98',
+    foamThick: '#ffe2d8',
     chill: 1,
     drag: 0.7,
     label: {
@@ -89,7 +96,10 @@ export const DRINKS = {
     foam: 4.5,
     foamLimit: 0.15,
     head: 0.6,
-    foamDecay: 1.7,
+    film: 0.05,
+    foamLife: 4,
+    bubbleSize: 0.07,
+    bubbleGaps: 0.5,
     lace: 0,
     foamThin: '#b07a45',
     foamThick: '#e3c49b',
@@ -115,7 +125,10 @@ export const DRINKS = {
     foam: 0.5,
     foamLimit: 0.06,
     head: 0,
-    foamDecay: 14,
+    film: 0,
+    foamLife: 0.8,
+    bubbleSize: 0.08,
+    bubbleGaps: 0.9,
     lace: 0,
     foamThin: '#e8f3f6',
     foamThick: '#ffffff',
@@ -141,7 +154,10 @@ export const DRINKS = {
     foam: 0.35,
     foamLimit: 0.06,
     head: 0,
-    foamDecay: 6,
+    film: 0,
+    foamLife: 1.5,
+    bubbleSize: 0.08,
+    bubbleGaps: 0.6,
     lace: 0,
     foamThin: '#a8455b',
     foamThick: '#e6b3bd',

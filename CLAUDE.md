@@ -54,6 +54,7 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `label.ts` | Etichetta disegnata su canvas, davanti e retro |
 | `fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |
 | `fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
+| `fluid/head.ts` | Vita della testa di schiuma: cresce scuotendo, poi si riassorbe |
 | `fluid/surface.ts` | Texture 3D liscia (riempimento, schiuma) per il rendering |
 | `fluid/probe.ts` | Baricentro e volume del liquido riletti dalla CPU |
 | `effects/bubbles.ts` | Bollicine; `grid` dice a ogni cella quale bolla contiene |
@@ -84,9 +85,11 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 
 - **Costo nel tracciamento:** quello che sta dentro `trace` si ripete fino a 190 volte per pixel (50 su `low`). Il rumore procedurale lì
   portava un frame a 51 ms con la schiuma: usare `cells` e `smoothNoise` e mettere i calcoli pesanti dentro `If`.
-- La schiuma si alimenta da sola: senza il tetto (`foamLimit` → `foamRoom`, dalla quota letta da `probe.foam`) in qualità alta
-  l'intera bottiglia diventa spuma e non torna indietro. `head` è la testa minima, mantenuta da `foamFeed`.
-  Provare i cambi di schiuma su tutti e tre i livelli, scuotendo.
+- **Schiuma:** `fluid/head.ts` decide quanta deve essercene e il solver insegue (`foamRoom`, `foamFeed`, `foamCollapse`). Senza,
+  si alimenta da sola: in qualità alta l'intera bottiglia diventa spuma per sempre. Provare i cambi su tutti i livelli, scuotendo
+  e poi aspettando 30 s: deve riassorbirsi fino a un velo.
+- Aspetto della schiuma, ricavato da foto: crema opaca con bolle sotto il mezzo millimetro (birra), rete più grossa che lascia
+  vedere il liquido (cola). Non disegnare bolle una per una: per essere visibili sarebbero enormi. Una sola lettura di rumore per passo.
 - Le forze apparenti sono limitate in `setMotion`: oltre, la pressione non converge e il liquido perde volume.
 - Niente calcoli pesanti all'avvio in JavaScript: l'SDF della sagoma bloccava la pagina 0.7 s su M4 Max.
 - Ogni risorsa GPU va registrata nel `Disposer`. Ogni nuovo gruppo di passi va in uno stage, o il profiler non lo vede.
@@ -95,8 +98,9 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 ## Valori verificati (M4 Max)
 
 - Costo di ogni livello nella tabella di `docs/PROJECT_SPEC.md`; pronta in 1.0 s in formato telefono.
+- iPhone dell'utente (Chrome iOS): 60 fps, GPU 15.4 ms su 16.7 disponibili. Margine minimo: ogni aggiunta su `low` va compensata.
 - JavaScript 370 kB compresso, modello 126 kB. Profiler in un file a parte, scaricato solo con `?profile`.
-- Volume a riposo senza schiuma: 254.9 cm³ `high`, 244 `low`; con la testa della birra 278 e 268. Dopo gli scossoni torna lì, più l'espansione della schiuma residua.
+- Volume a riposo senza schiuma: 254.9 cm³ `high`, 244 `low`; con la birra appena versata circa 275 e 265.
 
 ## Strumenti su questa macchina
 

@@ -103,12 +103,12 @@ export class FluidSolver {
   readonly drag = uniform(0.7);
   private readonly tick = uniform(0);
   readonly foamAmount = uniform(1);
+  /** How quickly foam disappears where the head meets the liquid and the air, 1/s. */
+  readonly foamCollapse = uniform(0);
   /** 1 while there is room for more foam, 0 when the drink cannot make any more. */
   readonly foamRoom = uniform(1);
   /** Foam that forms at the top on its own, 1/s, while the head is thinner than it should be. */
   readonly foamFeed = uniform(0);
-  /** How quickly foam collapses, 1 = beer. */
-  readonly foamDecay = uniform(1);
   /** 0..1, how much gas shaking has freed. */
   readonly fizz = uniform(0);
 
@@ -704,9 +704,10 @@ export class FluidSolver {
       // The liquid drains out of dense foam, which keeps it together as a head.
       const drained = froth.sub(0.22).mul(foam).mul(foam.oneMinus()).mul(1.9);
       foam.addAssign(drained.mul(this.dt).mul(this.foamAmount.min(1)).mul(this.foamRoom));
-      const decay = mix(float(0.22), float(0.035), smoothstep(0.12, 0.5, foam))
-        .add(surface.mul(0.12))
-        .mul(this.foamDecay);
+      // The head is eaten away from its edges, so it gets shorter but stays dense.
+      const edge = max(surface, smoothstep(0.9, 0.45, froth));
+      foam.mulAssign(exp(this.foamCollapse.mul(edge).mul(this.dt).negate()));
+      const decay = mix(float(0.22), float(0.035), smoothstep(0.12, 0.5, foam)).add(surface.mul(0.12));
       foam.mulAssign(float(1).sub(decay.mul(this.dt)));
 
       this.positions.element(instanceIndex).assign(vec4(p, clamp(foam, 0, 1)));

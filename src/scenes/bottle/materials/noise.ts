@@ -16,9 +16,14 @@ function createTexture(data: Uint8Array<ArrayBuffer>, size: number): THREE.Data3
   return map;
 }
 
-/** Distance to the nearest of a set of random points, 0..1, in a cube that repeats without seams. */
+/**
+ * Bubbles of different sizes in a cube that repeats without seams: 0 in the middle of each,
+ * growing towards the walls between them.
+ */
 function cellular(): Uint8Array<ArrayBuffer> {
-  const points = Float32Array.from({ length: CELLS ** 3 * 3 }, createRandom(7));
+  const random = createRandom(7);
+  const points = Float32Array.from({ length: CELLS ** 3 * 3 }, random);
+  const scales = Float32Array.from({ length: CELLS ** 3 }, () => 1 / (0.7 + 0.7 * random()) ** 2);
   const data = new Uint8Array(SIZE ** 3);
   const wrap = (i: number) => (i + CELLS) % CELLS;
   for (let z = 0, o = 0; z < SIZE; z++) {
@@ -30,11 +35,12 @@ function cellular(): Uint8Array<ArrayBuffer> {
         for (let k = cz - 1; k <= cz + 1; k++) {
           for (let j = cy - 1; j <= cy + 1; j++) {
             for (let i = cx - 1; i <= cx + 1; i++) {
-              const n = (wrap(i) + CELLS * (wrap(j) + CELLS * wrap(k))) * 3;
+              const id = wrap(i) + CELLS * (wrap(j) + CELLS * wrap(k));
+              const n = id * 3;
               const dx = i + points[n]! - px;
               const dy = j + points[n + 1]! - py;
               const dz = k + points[n + 2]! - pz;
-              best = Math.min(best, dx * dx + dy * dy + dz * dz);
+              best = Math.min(best, (dx * dx + dy * dy + dz * dz) * scales[id]!);
             }
           }
         }

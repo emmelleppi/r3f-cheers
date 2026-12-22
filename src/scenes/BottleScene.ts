@@ -8,7 +8,8 @@ import { Condensation } from '@bottle/effects/condensation';
 import { Lace } from '@bottle/effects/lace';
 import { Puddle } from '@bottle/effects/puddle';
 import { createParticleView } from '@bottle/fluid/debug';
-import { CELLS, SEEDED_FOAM } from '@bottle/fluid/grid';
+import { CELLS } from '@bottle/fluid/grid';
+import { FoamHead } from '@bottle/fluid/head';
 import { LiquidProbe } from '@bottle/fluid/probe';
 import { FluidSolver, FOAM_SWELL } from '@bottle/fluid/solver';
 import { LiquidSurface } from '@bottle/fluid/surface';
@@ -74,6 +75,7 @@ export class BottleScene implements SceneController {
 
   private readonly disposer = new Disposer();
   private readonly motion = new MotionAverage();
+  private readonly foamHead = new FoamHead();
   private readonly bottle = new THREE.Group();
   private readonly cap = new CapMaterial();
 
@@ -151,6 +153,7 @@ export class BottleScene implements SceneController {
 
     this.label = disposer.add(new Label(DRINKS[state.drink].label));
     this.solver = new FluidSolver({ level, head: DRINKS[state.drink].head, ...QUALITY }, disposer);
+    this.foamHead.pour(DRINKS[state.drink]);
     this.surface = new LiquidSurface(this.solver, disposer);
     this.probe = disposer.add(new LiquidProbe(renderer, this.solver, disposer));
     this.bubbles = new Bubbles(this.solver, this.surface, disposer);
@@ -274,10 +277,6 @@ export class BottleScene implements SceneController {
     probe.onRead = () => {
       // Foam takes room but weighs nothing.
       physics.setLiquid((probe.volume * 1.01) / (1 + FOAM_SWELL * probe.foam), probe.center);
-      const { foamLimit, head } = DRINKS[state.drink];
-      const thinnest = Math.max(1e-3, (SEEDED_FOAM * head) / LOOK.level);
-      this.solver.foamFeed.value = head > 0 ? 6 * Math.max(0, 1 - probe.foam / thinnest) : 0;
-      this.solver.foamRoom.value = THREE.MathUtils.clamp(2 - (2 * probe.foam) / foamLimit, 0, 1);
       this.slosh = Math.max(this.slosh, Math.min(1, Math.max(0, probe.speed - 1.5) / 28));
     };
   }
@@ -412,6 +411,7 @@ export class BottleScene implements SceneController {
       for (let i = 0; i < steps; i++) this.stepPhysics();
       if (stages.liquid.enabled) this.stepLiquid(steps);
     }
+    this.foamHead.update(dt, this.probe.foam, this.fizz, DRINKS[state.drink]);
     this.syncState(1 - Math.exp(-7.7 * dt));
     this.place();
 
@@ -429,7 +429,6 @@ export class BottleScene implements SceneController {
     }
     if (stages.probe.isDue(tick, dt)) this.add(stages.probe);
 
-    this.optics.time.value += dt;
     this.sound.update(this.slosh, Math.min(1, this.fizz * this.bubbles.amount.value), dt);
     this.slosh *= Math.exp(-7 * dt);
   }
@@ -503,6 +502,7 @@ export class BottleScene implements SceneController {
     const { liquidColor, glassColor, capColor, label } = DRINKS[name];
     Object.assign(state, { drink: name, liquidColor, glassColor, capColor });
     this.label.setDesign(label);
+    this.foamHead.pour(DRINKS[name]);
     this.engine.debugGui?.instance?.refresh();
   }
 
@@ -520,7 +520,10 @@ export class BottleScene implements SceneController {
     this.puddle.amount.value = Math.min(1, condensation.amount.value * 1.5);
     this.bubbles.amount.value = state.bubbles * drink.gas;
     solver.foamAmount.value = state.foam * drink.foam;
-    solver.foamDecay.value = drink.foamDecay;
+    optics.foamGrain.value.set(drink.bubbleSize, drink.bubbleGaps);
+    solver.foamRoom.value = this.foamHead.room;
+    solver.foamFeed.value = this.foamHead.feed;
+    solver.foamCollapse.value = this.foamHead.collapse;
     solver.drag.value = drink.drag;
     this.lace.amount.value = drink.lace;
     this.label.amount.value = state.label ? 1 : 0;

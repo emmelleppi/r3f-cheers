@@ -18,8 +18,6 @@ import {
   Fn,
   float,
   floor,
-  fract,
-  hash,
   If,
   int,
   ivec3,
@@ -73,7 +71,8 @@ export class BottleOptics {
   /** Colour of the foam where it is thin and wet, and where it is thick. */
   readonly foamThin = uniform(new THREE.Color());
   readonly foamThick = uniform(new THREE.Color());
-  readonly time = uniform(0);
+  /** x: size of the bubbles in cm, y: how much the liquid shows between them, 0..1. */
+  readonly foamGrain = uniform(new THREE.Vector2(0.05, 0));
 
   constructor(
     private readonly liquid: LiquidSurface,
@@ -209,7 +208,7 @@ export class BottleOptics {
         field.assign(glassDistances(p));
         content.assign(this.liquid.sample(p));
       });
-      If(medium.equal(OUTSIDE).or(max(light.x, max(light.y, light.z)).lessThan(0.01)), () => {
+      If(medium.equal(OUTSIDE).or(max(light.x, max(light.y, light.z)).lessThan(0.04)), () => {
         Break();
       });
     });
@@ -264,38 +263,10 @@ export class BottleOptics {
   }
 
   /**
-   * Bubbles at the top of the foam, big enough to be seen one by one. Each grows for a few
-   * seconds and then pops. xyz: normal of the nearest one, w: 0 at its centre, 1 at its skin.
+   * Foam as in photographs: beer makes a dense cream whose bubbles are too small to be told apart,
+   * cola a coarse net of bubbles that lets the dark liquid through. No bubble is modelled on its
+   * own: a sphere big enough to be seen would be far larger than the real ones.
    */
-  private readonly froth = Fn(([p]: [Vec3]) => {
-    // Centres stay near the middle of their cells, so the eight nearest cells are enough.
-    const base = floor(p.sub(0.5)).toVar();
-    const best = vec4(0, 1, 0, 2).toVar();
-    Loop(8, ({ i }) => {
-      const cell = base
-        .add(vec3(float(i.bitAnd(1)), float(i.shiftRight(1).bitAnd(1)), float(i.shiftRight(2))))
-        .toVar();
-      const seed = cell.x.add(97).add(cell.y.add(53).mul(131)).add(cell.z.add(61).mul(17389)).toUint();
-      const h = hash(seed).toVar();
-      const other = (k: number) => fract(h.mul(k));
-      const life = fract(this.time.mul(other(37).mul(0.22).add(0.08)).add(other(101))).toVar();
-      const size = other(211).mul(0.4).add(0.24);
-      const radius = size
-        .mul(smoothstep(0, 0.35, life).mul(0.5).add(0.5))
-        .mul(smoothstep(1, 0.985, life));
-      const offset = p
-        .sub(cell)
-        .sub(vec3(other(5), other(17), other(67)).mul(0.6).add(0.2))
-        .toVar();
-      const away = offset.length().toVar();
-      const d = away.div(max(radius, 0.01)).toVar();
-      If(d.lessThan(best.w), () => {
-        best.assign(vec4(offset.div(max(away, 1e-3)), d));
-      });
-    });
-    return best;
-  });
-
   private shadeFoam(
     p: Vec3,
     foam: Float,
@@ -304,41 +275,27 @@ export class BottleOptics {
     color: Vec3,
     toWorld: (d: Vec3) => Vec3
   ): void {
-    If(foam.greaterThan(0.05), () => {
-      const fine = cells(p.mul(15)).toVar();
-      const thick = smoothstep(0.05, 0.5, foam.add(fine.sub(0.4).mul(0.12))).toVar();
-      // Single bubbles only show in dense foam, which a ray does not cross for long.
-      const bubble = vec4(0, 1, 0, 2).toVar();
-      If(thick.greaterThan(0.3), () => {
-        bubble.assign(this.froth(p.mul(4.6)));
-      });
-      const inside = smoothstep(1, 0.8, bubble.w).toVar();
-      const skin = smoothstep(0.62, 0.95, bubble.w)
-        .mul(smoothstep(1.12, 0.98, bubble.w))
+    If(foam.greaterThan(0.07), () => {
+      const bubble = cells(p.div(this.foamGrain.x)).toVar();
+      // 0 in the middle of a bubble, 1 in the liquid walls between them.
+      const wall = smoothstep(0.2, 0.72, bubble).toVar();
+      const holes = this.foamGrain.y.mul(wall.oneMinus()).toVar();
+      const thick = smoothstep(0.06, 0.42, foam.sub(holes.mul(0.14))).toVar();
+      const cover = exp(thick.mul(holes.mul(0.8).oneMinus()).mul(stride).mul(-70))
+        .oneMinus()
         .toVar();
-      // Bubbles are hollow, the froth between them is not.
-      const density = thick.mul(inside.mul(0.75).oneMinus()).add(skin.mul(thick).mul(0.5));
-      const cover = exp(density.mul(stride).mul(-30)).oneMinus().toVar();
-      const n = toWorld(bubble.xyz);
-      const lit = dot(n, vec3(-0.42, 0.84, 0.34))
-        .mul(0.5)
-        .add(0.5);
-      const shade = mix(
-        fine.mul(0.42).add(0.68),
-        lit.mul(0.72).add(0.44),
-        smoothstep(1.3, 0.9, bubble.w)
-      ).add(skin.mul(0.14));
+      // Light scatters so much inside that only the side it comes from matters.
+      const n = toWorld(vec3(p.x, 0.9, p.z).normalize());
+      const shade = dot(n, vec3(-0.42, 0.62, 0.66))
+        .mul(0.26)
+        .add(0.95);
+      const grain = wall.sub(0.5).mul(this.foamGrain.y.mul(0.5).add(0.1)).add(1);
       color.addAssign(
         light
           .mul(cover)
           .mul(mix(this.foamThin, this.foamThick, thick))
-          .mul(shade)
+          .mul(shade.mul(grain))
       );
-      const glint = pow(max(lit, 0), 40)
-        .mul(skin)
-        .mul(thick)
-        .mul(min(stride.mul(20), 1));
-      color.addAssign(light.mul(glint).mul(0.6));
       light.mulAssign(cover.oneMinus());
     });
   }

@@ -52,7 +52,7 @@ con più render in coda contano due volte vertex e fragment sovrapposti.
 
 ## Rischi
 
-- Provato su Chrome e Safari su M4 Max. Su telefoni veri manca ancora un report.
+- Provato su Chrome e Safari su M4 Max. Su un iPhone va a 60 fps ma la GPU usa 15.4 ms su 16.7; manca il report completo.
 - Il numero di core è un indizio debole della potenza della GPU: un portatile con molti core e grafica integrata può
   ricevere `high`.
 - Due esecuzioni dello stesso `fixTime` possono differire per qualche goccia di condensa: le gocce si leggono a vicenda in parallelo.

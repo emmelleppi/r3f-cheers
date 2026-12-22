@@ -38,7 +38,7 @@ export interface Quality {
 
 const LEVELS: Record<QualityName, Quality> = {
   low: {
-    aaMode: 'fxaa',
+    aaMode: 'smaa',
     cell: 0.24,
     particlesPerCell: 2,
     pressureIterations: 8,

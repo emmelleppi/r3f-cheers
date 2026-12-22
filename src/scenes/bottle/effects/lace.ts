@@ -91,7 +91,7 @@ export class Lace {
       );
       // Out of the liquid it drains and dries, thin parts first.
       const dry = mix(old, above, min(this.dt.mul(1.6), 0.5)).sub(
-        this.dt.mul(mix(float(0.06), float(0.022), smoothstep(0.2, 0.7, old)))
+        this.dt.mul(mix(float(0.14), float(0.06), smoothstep(0.2, 0.7, old)))
       );
       // Where the liquid touches the glass, it leaves what it carries: foam, or nothing.
       const wet = mix(old, smoothstep(0.12, 0.5, content.y).mul(this.amount), min(this.dt.mul(9), 1));
@@ -117,10 +117,10 @@ export class Lace {
     // Thinner films are all holes.
     If(film.greaterThan(0.1), () => {
       // The film breaks up into a net around growing holes.
-      const net = cells(p.mul(vec3(2.6, 2.1, 2.6)))
+      const net = cells(p.mul(vec3(4.2, 3.2, 4.2)))
         .mul(0.75)
-        .add(cells(p.mul(9)).mul(0.35));
-      result.assign(smoothstep(0, 0.3, film.mul(0.72).sub(max(net.oneMinus(), 0))).mul(0.8));
+        .add(cells(p.mul(15)).mul(0.35));
+      result.assign(smoothstep(0, 0.3, film.mul(0.6).sub(max(net.oneMinus(), 0))).mul(0.6));
     });
     return result;
   });
