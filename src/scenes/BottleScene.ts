@@ -11,6 +11,7 @@ import { createParticleView } from '@bottle/fluid/debug';
 import { CELLS } from '@bottle/fluid/grid';
 import { FoamHead } from '@bottle/fluid/head';
 import { LiquidProbe } from '@bottle/fluid/probe';
+import { Rest } from '@bottle/fluid/rest';
 import { FluidSolver, FOAM_SWELL } from '@bottle/fluid/solver';
 import { LiquidSurface } from '@bottle/fluid/surface';
 import { Label } from '@bottle/label';
@@ -40,6 +41,8 @@ const MAX_STEPS = 4;
 const ROUGH_ACCELERATION = 500;
 const ROUGH_SPIN = 5;
 const ROUGH_STEPS = 60;
+/** Extra drag on the liquid, 1/s, when nobody has moved the bottle for a while. */
+const CALM_DRAG = 5;
 /** Steps of the liquid before the first frame. */
 const SETTLE_STEPS = 60;
 const SETTLE_BATCH = 10;
@@ -76,6 +79,7 @@ export class BottleScene implements SceneController {
   private readonly disposer = new Disposer();
   private readonly motion = new MotionAverage();
   private readonly foamHead = new FoamHead();
+  readonly rest = new Rest();
   private readonly bottle = new THREE.Group();
   private readonly cap = new CapMaterial();
 
@@ -406,16 +410,18 @@ export class BottleScene implements SceneController {
     const wanted = Math.floor(this.time / STEP);
     this.time -= wanted * STEP;
     const steps = Math.min(wanted, MAX_STEPS);
+    const { rest } = this;
     if (steps > 0) {
       this.motion.reset();
       for (let i = 0; i < steps; i++) this.stepPhysics();
-      if (stages.liquid.enabled) this.stepLiquid(steps);
+      rest.update(steps * STEP, this.motion, this.foamHead.settled);
+      if (stages.liquid.enabled && !rest.asleep) this.stepLiquid(steps);
     }
     this.foamHead.update(dt, this.probe.foam, this.fizz, DRINKS[state.drink]);
     this.syncState(1 - Math.exp(-7.7 * dt));
     this.place();
 
-    if (stages.liquid.enabled) batch.push(...this.surface.passes);
+    if (stages.liquid.enabled && !rest.asleep) batch.push(...this.surface.passes);
     this.run(stages.bubbles, tick, dt, this.bubbles);
     this.run(stages.condensation, tick, dt, this.condensation);
     this.run(stages.lace, tick, dt, this.lace);
@@ -427,7 +433,7 @@ export class BottleScene implements SceneController {
       this.caustics.prepare(this.bottle);
       this.add(stages.caustics);
     }
-    if (stages.probe.isDue(tick, dt)) this.add(stages.probe);
+    if (stages.probe.isDue(tick, dt) && !rest.asleep) this.add(stages.probe);
 
     this.sound.update(this.slosh, Math.min(1, this.fizz * this.bubbles.amount.value), dt);
     this.slosh *= Math.exp(-7 * dt);
@@ -457,7 +463,6 @@ export class BottleScene implements SceneController {
     const perStep = this.rough > 0 ? 1 : QUALITY.physicsPerStep;
     const count = Math.min(QUALITY.maxLiquidSteps, Math.ceil(physicsSteps / perStep));
     solver.setMotion(motion);
-    solver.fizz.value = this.fizz;
     solver.prepare((physicsSteps * STEP) / count);
     for (let i = 0; i < count; i++) {
       for (const pass of solver.passes) this.batch.push(pass);
@@ -524,7 +529,12 @@ export class BottleScene implements SceneController {
     solver.foamRoom.value = this.foamHead.room;
     solver.foamFeed.value = this.foamHead.feed;
     solver.foamCollapse.value = this.foamHead.collapse;
-    solver.drag.value = drink.drag;
+    solver.fizz.value = this.fizz;
+    solver.drag.value = drink.drag + CALM_DRAG * this.rest.calm;
+    this.surface.calm.value = this.rest.calm;
+    this.bubbles.restless.value = drink.restless;
+    this.bubbles.carried.value = 1 - this.rest.calm;
+    this.bubbles.foaming.value = this.rest.asleep ? 0 : 1;
     this.lace.amount.value = drink.lace;
     this.label.amount.value = state.label ? 1 : 0;
   }

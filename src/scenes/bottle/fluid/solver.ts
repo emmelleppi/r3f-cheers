@@ -652,8 +652,16 @@ export class FluidSolver {
       const limit = float(10 * H).div(this.dt);
       const speed = v.length().toVar();
       v.mulAssign(min(1, limit.div(max(speed, 1e-3))));
-      const middle = this.sampleVelocity(p.add(v.mul(this.dt.mul(0.5))));
-      p.addAssign(middle.mul(min(1, limit.div(max(middle.length(), 1e-3)))).mul(this.dt));
+      const middle = this.sampleVelocity(p.add(v.mul(this.dt.mul(0.5)))).toVar();
+      const pace = middle.length().toVar();
+      middle.mulAssign(min(1, limit.div(max(pace, 1e-3))));
+      // A drop about to land finds still liquid halfway: it would hang there, falling faster and
+      // faster without moving, and keep the surface trembling. Let it dive in, one cell at most.
+      const now = v.length();
+      If(pace.lessThan(now.mul(0.5)), () => {
+        middle.assign(v.mul(min(1, float(H).div(this.dt).div(max(now, 1e-3)))));
+      });
+      p.addAssign(middle.mul(this.dt));
 
       // Particles pushed into the same corner would share one position, and one velocity,
       // forever. Shake them apart wherever it is too crowded.

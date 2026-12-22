@@ -61,6 +61,12 @@ function createSites(): Float32Array {
 export class Bubbles {
   /** Multiplies the number of bubbles. */
   readonly amount = uniform(1);
+  /** Share of the spots that release bubbles when nobody shakes the bottle, 0..1. */
+  readonly restless = uniform(1);
+  /** 0 while the liquid is not simulated and cannot take in the foam of bursting bubbles. */
+  readonly foaming = uniform(1);
+  /** How much bubbles follow the liquid. The air just above still liquid would hold them down. */
+  readonly carried = uniform(1);
   private readonly time = uniform(0);
   private readonly dt = uniform(1 / 60);
 
@@ -105,6 +111,7 @@ export class Bubbles {
       const seed = instanceIndex.mul(31).add(this.time.mul(60).toUint().mul(1013)).toVar();
       const roll = hash(seed).toVar();
       const fizz = this.solver.fizz;
+      const active = min(this.restless.add(fizz.mul(4)), 1).toVar();
 
       If(body.w.lessThanEqual(0), () => {
         If(i.lessThan(SITES * CHAIN), () => {
@@ -116,11 +123,22 @@ export class Bubbles {
             .add(float(i.div(SITES)).div(CHAIN))
             .add(hash(i.mod(SITES)));
           const before = turn.sub(this.dt.div(period));
-          If(floor(turn).notEqual(floor(before)).and(this.amount.greaterThan(0.01)), () => {
-            body.assign(vec4(site.xyz.sub(cavityNormal(site.xyz).mul(0.025)), 0.012));
-          });
+          If(
+            floor(turn)
+              .notEqual(floor(before))
+              .and(this.amount.greaterThan(0.01))
+              .and(float(i.mod(SITES)).lessThan(active.mul(SITES))),
+            () => {
+              body.assign(vec4(site.xyz.sub(cavityNormal(site.xyz).mul(0.025)), 0.012));
+            }
+          );
         }).Else(() => {
-          const chance = fizz.mul(fizz).mul(1.6).add(0.012).mul(this.amount).mul(this.dt);
+          const chance = fizz
+            .mul(fizz)
+            .mul(1.6)
+            .add(this.restless.mul(0.012))
+            .mul(this.amount)
+            .mul(this.dt);
           If(roll.lessThan(chance), () => {
             const a = hash(seed.add(1)).mul(Math.PI * 2);
             const r = hash(seed.add(2)).sqrt().mul(2.7);
@@ -152,7 +170,7 @@ export class Bubbles {
         0,
         cos(this.time.mul(14).add(hash(i.add(9)).mul(40)))
       ).mul(r.mul(28));
-      const drift = this.flow(p).add(wobble).toVar();
+      const drift = this.flow(p).mul(this.carried).add(wobble).toVar();
       // At the surface a bubble stops rising and rides just below it.
       const lift = floating.select(clamp(fill.sub(0.56).mul(60), -6, 4), rise);
       state.xyz.assign(mix(state.xyz, drift.add(up.mul(lift)), min(this.dt.mul(18), 1)));
@@ -171,7 +189,10 @@ export class Bubbles {
         If(state.w.greaterThan(life).or(fill.lessThan(0.3)), () => {
           // It bursts, and leaves some foam behind.
           const c = ivec3(floor(toGrid(p.sub(up.mul(0.1))))).toVar();
-          atomicAdd(this.solver.foamSource.element(cellIndex(c.x, c.y, c.z)), int(r.mul(r).mul(4.2e6)));
+          atomicAdd(
+            this.solver.foamSource.element(cellIndex(c.x, c.y, c.z)),
+            int(r.mul(r).mul(this.foaming).mul(4.2e6))
+          );
           r.assign(0);
         });
       }).Else(() => {

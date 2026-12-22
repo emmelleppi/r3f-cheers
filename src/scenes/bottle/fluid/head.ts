@@ -7,6 +7,9 @@ const LIVELY = 0.15;
 const FEED = 6;
 const COLLAPSE = 5;
 
+/** Differences in the share of foam that nobody can see. */
+const SETTLED = 0.003;
+
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 /** Share of the liquid in a head made of that many centimetres of it. */
 const share = (cm: number) => (SEEDED_FOAM * cm) / LOOK.level;
@@ -24,6 +27,9 @@ export class FoamHead {
   feed = 0;
   collapse = 0;
 
+  /** Whether it is down to its final film, and will not change until someone shakes the bottle. */
+  settled = false;
+
   pour(drink: Drink): void {
     this.target = share(drink.head);
   }
@@ -33,6 +39,8 @@ export class FoamHead {
     const film = share(drink.film);
     if (fizz > LIVELY) this.target = Math.max(this.target, foam);
     else this.target = film + (this.target - film) * Math.exp(-dt / drink.foamLife);
+
+    this.settled = this.target - film < SETTLED && foam < Math.max(this.target * 1.3, 5e-4);
 
     const ratio = foam / Math.max(this.target, 1e-4);
     const excess = clamp01((ratio - 1) * 3);

@@ -13,6 +13,7 @@ import {
   Return,
   texture3D,
   textureStore,
+  uniform,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -23,6 +24,8 @@ import type { FluidSolver } from './solver';
 /** Smooth 3D texture of the liquid for the renderer. r: fill, 0.5 at the surface. g: foam. */
 export class LiquidSurface {
   private readonly map: THREE.Storage3DTexture;
+  /** 0..1, averages over a longer time when the liquid is meant to be still. */
+  readonly calm = uniform(0);
   readonly passes: readonly THREE.ComputeNode[];
 
   constructor(solver: FluidSolver, disposer: Disposer) {
@@ -39,7 +42,13 @@ export class LiquidSurface {
       const old = history.element(instanceIndex).toVar();
       const cell = solver.cells.element(instanceIndex).toVar();
       const next = vec4(clamp(cell.x, 0, 1.2), cell.y, 0, 0).toVar();
-      const rate = clamp(abs(next.x.sub(old.x)).mul(4).add(0.12), 0, 1);
+      const rate = clamp(
+        abs(next.x.sub(old.x))
+          .mul(mix(float(4), float(0.5), this.calm))
+          .add(mix(float(0.12), float(0.03), this.calm)),
+        0,
+        1
+      );
       history.element(instanceIndex).assign(mix(old, next, rate));
     })().compute(CELLS) as THREE.ComputeNode;
 

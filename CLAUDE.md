@@ -55,6 +55,7 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |
 | `fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
 | `fluid/head.ts` | Vita della testa di schiuma: cresce scuotendo, poi si riassorbe |
+| `fluid/rest.ts` | Bottiglia ferma: smorza le increspature, poi il liquido dorme (nessun passo di simulazione) |
 | `fluid/surface.ts` | Texture 3D liscia (riempimento, schiuma) per il rendering |
 | `fluid/probe.ts` | Baricentro e volume del liquido riletti dalla CPU |
 | `effects/bubbles.ts` | Bollicine; `grid` dice a ogni cella quale bolla contiene |
@@ -90,6 +91,11 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
   e poi aspettando 30 s: deve riassorbirsi fino a un velo.
 - Aspetto della schiuma, ricavato da foto: crema opaca con bolle sotto il mezzo millimetro (birra), rete più grossa che lascia
   vedere il liquido (cola). Non disegnare bolle una per una: per essere visibili sarebbero enormi. Una sola lettura di rumore per passo.
+- **Riposo:** dopo 1.5 s senza spinte cresce lo smorzamento, dopo 7 s il liquido non viene più simulato, se la schiuma è al velo.
+  Ogni nuova causa di movimento deve passare da `Rest`, o non lo sveglia. A riposo il vino deve essere immobile al pixel.
+- Le particelle che stanno per atterrare trovano liquido fermo a metà passo: senza la correzione in `gridToParticles` restano
+  appese accumulando velocità, e la superficie trema per sempre.
+- Bollicine a riposo: `restless` in `sceneConfig.ts` è la quota di catenelle attive; scuotendo si attivano tutte.
 - Le forze apparenti sono limitate in `setMotion`: oltre, la pressione non converge e il liquido perde volume.
 - Niente calcoli pesanti all'avvio in JavaScript: l'SDF della sagoma bloccava la pagina 0.7 s su M4 Max.
 - Ogni risorsa GPU va registrata nel `Disposer`. Ogni nuovo gruppo di passi va in uno stage, o il profiler non lo vede.

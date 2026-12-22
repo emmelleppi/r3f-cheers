@@ -10,6 +10,8 @@ export interface Drink {
   readonly capColor: string;
   /** Dissolved gas, 1 = beer. */
   readonly gas: number;
+  /** Share of the bubble chains that keep going when nobody shakes the bottle, 0..1. */
+  readonly restless: number;
   /** How much foam shaking and bursting bubbles make. */
   readonly foam: number;
   /** Share of the liquid that can turn into foam, 0..1. */
@@ -64,6 +66,7 @@ export const DRINKS = {
     glassColor: '#9fd8b4',
     capColor: '#d9a520',
     gas: 1,
+    restless: 0.5,
     foam: 3.2,
     foamLimit: 0.16,
     head: 0.85,
@@ -93,6 +96,7 @@ export const DRINKS = {
     glassColor: '#cfe9da',
     capColor: '#c4281f',
     gas: 1.7,
+    restless: 0.25,
     foam: 4.5,
     foamLimit: 0.15,
     head: 0.6,
@@ -121,7 +125,8 @@ export const DRINKS = {
     depth: 9,
     glassColor: '#c3e4ee',
     capColor: '#3f86c4',
-    gas: 2,
+    gas: 1.4,
+    restless: 0.08,
     foam: 0.5,
     foamLimit: 0.06,
     head: 0,
@@ -132,7 +137,7 @@ export const DRINKS = {
     lace: 0,
     foamThin: '#e8f3f6',
     foamThick: '#ffffff',
-    chill: 0.9,
+    chill: 0.55,
     drag: 0.55,
     label: {
       title: 'ACQUA',
@@ -151,6 +156,7 @@ export const DRINKS = {
     glassColor: '#8fae6c',
     capColor: '#4a0d1a',
     gas: 0,
+    restless: 0,
     foam: 0.35,
     foamLimit: 0.06,
     head: 0,
