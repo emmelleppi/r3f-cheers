@@ -2,6 +2,8 @@
 
 A cold bottle of beer you can grab, shake and throw, simulated in real time in the browser.
 
+**[Live demo](https://r3f-cheers.netlify.app)**
+
 ![](screenshot.jpg)
 
 Built with [three.js](https://threejs.org) WebGPU and TSL, [Rapier](https://rapier.rs), Vite and TypeScript.

@@ -3,7 +3,11 @@
 Demo 3D interattiva: una bottiglia di vetro con liquido che si trascina col mouse, cade, rimbalza e sciaborda.
 Il piano della riscrittura, con quello che è cambiato strada facendo, è in [PLAN.md](PLAN.md).
 
-**Stato:** riscrittura completata sul branch `webgpu-rewrite`. La versione React/r3f/WebGL è su `master`.
+**Stato:** riscrittura completata, su `master`. L'ultima versione React/r3f/WebGL è il commit `8240bbb`.
+
+**Deploy:** Netlify pubblica `master` su https://r3f-cheers.netlify.app a ogni push; la build è configurata in `netlify.toml`.
+
+**Screenshot:** l'utente segue spesso da cellulare: a fine di ogni lavorazione mostrare gli screenshot (desktop e telefono).
 
 ## Decisioni prese
 
