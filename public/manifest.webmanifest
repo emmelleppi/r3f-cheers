@@ -1,0 +1,13 @@
+{
+  "name": "Liquid Bottle",
+  "short_name": "Bottle",
+  "description": "A bottle of beer you can pick up, throw and shake, in WebGPU.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f2ee",
+  "theme_color": "#f4f2ee",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

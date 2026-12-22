@@ -1,0 +1,243 @@
+:root {
+  --vh: 1vh;
+  --color-bg: #f4f2ee;
+  --color-fg: #2b2620;
+  --color-accent: #b8860b;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: system-ui, sans-serif;
+}
+
+#app-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+#app-canvas.dragging {
+  cursor: grabbing;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+#controls {
+  position: fixed;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  transform: translateX(-50%);
+}
+
+.drinks button,
+.tools button {
+  border: 0;
+  font:
+    500 11px / 1 system-ui,
+    sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.drinks,
+.tools {
+  display: flex;
+  gap: 8px;
+}
+
+.drinks button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--liquid) 0 13px, #fff 13.5px 16px, transparent 16.5px);
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.28));
+}
+
+.drinks button[aria-pressed="true"] {
+  background: radial-gradient(
+    circle,
+    var(--liquid) 0 13px,
+    #fff 13.5px 16px,
+    #2b2620 16.5px 19px,
+    transparent 19.5px
+  );
+}
+
+.tools button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 58px;
+  padding: 9px 8px 8px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.72);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 6px 20px rgb(0 0 0 / 0.08);
+  color: #6b675f;
+  backdrop-filter: blur(12px);
+}
+
+.tools button[aria-pressed="true"] {
+  background: #2b2620;
+  color: #fff;
+}
+.tools svg {
+  width: 22px;
+  height: 22px;
+}
+.tools [aria-pressed="true"] .off,
+.tools [aria-pressed="false"] .on {
+  display: none;
+}
+
+.stats-hud,
+.profiler {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 12px;
+  z-index: 100;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgb(24 21 17 / 0.86);
+  color: #f7f1e6;
+  font:
+    11px / 1.45 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-hud {
+  pointer-events: none;
+  white-space: pre;
+}
+
+.profiler {
+  max-width: calc(100vw - 24px);
+  max-height: calc(100% - 180px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.profiler pre {
+  font: inherit;
+}
+
+.profiler button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.profiler button:disabled {
+  opacity: 0.4;
+}
+
+.profiler__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.profiler .profiler__report {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+  overflow-x: auto;
+  font-size: 10px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.profiler__switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 8px;
+}
+
+.profiler__switches label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+
+.profiler [hidden] {
+  display: none;
+}
+
+.engine-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--color-bg);
+}
+
+/* Focused from script only, never reachable with Tab */
+.engine-fallback:focus {
+  outline: none;
+}
+
+.engine-fallback__card {
+  max-width: 420px;
+  line-height: 1.55;
+}
+
+.engine-fallback__title {
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+
+.engine-fallback__message {
+  font-size: 14px;
+}
+
+.engine-fallback__button {
+  margin-top: 18px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-fg);
+  color: #fff;
+  font:
+    500 14px / 1 system-ui,
+    sans-serif;
+  cursor: pointer;
+}

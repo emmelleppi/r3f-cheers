@@ -1,37 +1,37 @@
-import { App } from './app';
-import { createGui } from './core/gui';
-import { createRenderer } from './core/renderer';
-import { createControls } from './ui/controls';
+import './styles/main.css';
+import { ThreeWebGPUBackend } from '@backends/three-webgpu/ThreeWebGPUBackend';
+import { QUALITY } from '@bottle/quality';
+import { Engine } from '@core/Engine';
+import { BottleScene } from '@scenes/BottleScene';
 
-function showMessage(text: string): void {
-  document.querySelector('#loader')?.remove();
-  const element = document.querySelector<HTMLElement>('#message')!;
-  element.textContent = text;
-  element.hidden = false;
+async function bootstrap(): Promise<void> {
+  const canvas = document.getElementById('app-canvas') as HTMLCanvasElement | null;
+  if (!canvas) throw new Error('[main] Missing #app-canvas element.');
+  const preloader = document.getElementById('preloader');
+
+  const backend = new ThreeWebGPUBackend();
+  const engine = new Engine({
+    canvas,
+    backend,
+    // The liquid lives in compute shaders and atomics: there is nothing to fall back to.
+    settings: { requireWebGPU: true, toneMapMode: 'neutral', aaMode: QUALITY.aaMode },
+  });
+  const scene = new BottleScene(engine, backend);
+
+  engine.onLoadProgress.add((progress) => {
+    preloader?.style.setProperty('--progress', progress.toFixed(3));
+  });
+  engine.onReady.add(() => {
+    preloader?.setAttribute('data-state', 'ready');
+    // Screenshots do not wait for it to fade.
+    if (engine.settings.hideUi) preloader?.remove();
+  });
+
+  // For scripts that step the scene by hand, never in production.
+  if (import.meta.env.DEV) Object.assign(window, { engine, bottle: scene });
+  await engine.boot(scene);
+
+  import.meta.hot?.dispose(() => engine.dispose());
 }
 
-async function main(): Promise<void> {
-  const renderer = await createRenderer(document.querySelector<HTMLElement>('#app')!);
-  if (!renderer) {
-    showMessage('This demo needs WebGPU. Try a recent version of Chrome, Edge, Safari or Firefox.');
-    return;
-  }
-
-  const app = await App.create(renderer);
-  const resize = () => app.resize(window.innerWidth, window.innerHeight);
-  window.addEventListener('resize', resize);
-  resize();
-  const gui = createGui();
-  createControls(app, () => { for (const controller of gui.controllersRecursive()) controller.updateDisplay(); });
-  if (import.meta.env.DEV) Object.assign(window, { app });
-  await renderer.setAnimationLoop((time) => app.frame(time));
-  await app.ready;
-  const loader = document.querySelector<HTMLElement>('#loader')!;
-  loader.classList.add('done');
-  loader.addEventListener('transitionend', () => loader.remove());
-}
-
-main().catch((error: unknown) => {
-  console.error(error);
-  showMessage('Something went wrong while starting the demo.');
-});
+void bootstrap();

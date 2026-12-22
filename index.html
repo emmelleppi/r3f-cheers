@@ -1,39 +1,84 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="A real-time simulated bottle of beer in WebGPU" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍺</text></svg>" />
-    <title>Liquid Bottle</title>
-    <link rel="preload" href="./bottle.glb" as="fetch" crossorigin />
-    <link rel="preload" href="./bg.jpg" as="image" crossorigin />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f4f2ee" />
+
+    <title>Liquid Bottle — Marco Ludovico Perego</title>
+    <meta
+      name="description"
+      content="A bottle of beer you can pick up, throw and shake: real-time liquid, glass and condensation in WebGPU."
+    />
+    <meta name="author" content="Marco Ludovico Perego" />
+    <meta name="robots" content="index, follow" />
+
+    <!-- Icons & PWA -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Liquid Bottle — Marco Ludovico Perego" />
+    <meta property="og:description" content="A bottle of beer you can pick up, throw and shake, in WebGPU." />
+    <meta property="og:url" content="https://r3f-cheers.netlify.app/" />
+    <meta property="og:image" content="https://r3f-cheers.netlify.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A cold bottle of beer covered in condensation" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Liquid Bottle — Marco Ludovico Perego" />
+    <meta name="twitter:description" content="A bottle of beer you can pick up, throw and shake, in WebGPU." />
+    <meta name="twitter:image" content="https://r3f-cheers.netlify.app/og-image.png" />
+
+    <link rel="preload" href="/bottle.glb" as="fetch" crossorigin />
+    <link rel="preload" href="/bg.jpg" as="image" crossorigin />
+
     <!-- Inlined so it shows before anything else has loaded. -->
     <style>
-      #loader { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 18px;
-        background: #f4f2ee; color: #7a6a4f; font: 500 14px/1 system-ui, sans-serif; transition: opacity 0.6s; }
-      #loader.done { opacity: 0; pointer-events: none; }
-      #loader svg { width: 64px; height: auto; overflow: visible; }
-      #loader .beer { animation: fill 2.6s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
-      @keyframes fill { from { transform: translateY(150px); } 75%, to { transform: translateY(0); } }
-      @media (prefers-reduced-motion: reduce) { #loader .beer { animation: none; } }
+      #preloader { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 18px;
+        background: #f4f2ee; color: #7a6a4f; font: 500 14px/1 system-ui, sans-serif; transition: opacity 0.6s, visibility 0.6s; }
+      #preloader[data-state='ready'] { opacity: 0; visibility: hidden; pointer-events: none; }
+      #preloader svg { width: 64px; height: auto; overflow: visible; }
+      #preloader .beer { transform: translateY(calc(150px * (1 - var(--progress, 0)))); transition: transform 0.4s ease-out; }
+      @media (prefers-reduced-motion: reduce) { #preloader .beer { transition: none; } }
     </style>
-    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="app"></div>
-    <div id="loader" role="status">
+    <canvas id="app-canvas" aria-hidden="true" tabindex="-1"></canvas>
+
+    <div id="preloader" data-state="loading" role="status" aria-live="polite">
       <svg viewBox="0 0 64 210" aria-hidden="true">
-        <defs><clipPath id="shape"><path d="M21 10h22v30c0 24 19 30 19 62v92a12 12 0 0 1-12 12H14a12 12 0 0 1-12-12v-92c0-32 19-38 19-62z" /></clipPath></defs>
+        <defs>
+          <clipPath id="shape">
+            <path d="M21 10h22v30c0 24 19 30 19 62v92a12 12 0 0 1-12 12H14a12 12 0 0 1-12-12v-92c0-32 19-38 19-62z" />
+          </clipPath>
+        </defs>
         <g clip-path="url(#shape)">
           <rect width="64" height="210" fill="#cfe6d6" />
-          <g class="beer"><rect y="84" width="64" height="130" fill="#e39a2d" /><rect y="76" width="64" height="12" fill="#fff6df" /></g>
+          <g class="beer">
+            <rect y="84" width="64" height="130" fill="#e39a2d" />
+            <rect y="76" width="64" height="12" fill="#fff6df" />
+          </g>
         </g>
         <rect x="18" y="0" width="28" height="12" rx="3" fill="#d9a520" />
       </svg>
       Chilling the bottle…
     </div>
-    <div id="message" hidden></div>
+
+    <noscript>
+      <div class="engine-fallback" role="alert">
+        <div class="engine-fallback__card">
+          <h2 class="engine-fallback__title">JavaScript required</h2>
+          <p class="engine-fallback__message">Please enable JavaScript to pick up the bottle.</p>
+        </div>
+      </div>
+    </noscript>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

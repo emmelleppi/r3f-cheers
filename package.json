@@ -1,23 +1,39 @@
 {
   "name": "liquid-bottle",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.15.0",
+  "author": "Marco Ludovico Perego <https://github.com/emmelleppi>",
+  "homepage": "https://r3f-cheers.netlify.app",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "vite --host",
+    "dev:https": "HTTPS=1 vite --host",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "golden": "node scripts/golden-check.mjs --query quality=high && node scripts/golden-check.mjs --name phone --width 585 --height 1266 --query quality=low",
+    "golden:update": "node scripts/golden-check.mjs --query quality=high --update && node scripts/golden-check.mjs --name phone --width 585 --height 1266 --query quality=low --update",
+    "smoke:release": "pnpm build && node scripts/smoke-release.mjs",
+    "bench": "pnpm build && node scripts/bench.mjs",
+    "og:update": "node scripts/update-og.mjs",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host"
   },
   "dependencies": {
-    "three": "0.188.0"
+    "three": "0.188.0",
+    "tweakpane": "^4.0.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@tweakpane/core": "^2.0.5",
+    "@types/node": "^26.6.12",
     "@types/three": "0.188.0",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@webgpu/types": "^0.1.74",
     "gltfpack": "1.3.0",
     "typescript": "7.1.2",
     "vite": "8.4.5"
-  }
+  },
+  "packageManager": "pnpm@10.15.0"
 }

@@ -1,6 +1,6 @@
 # Piano: bottiglia liquida in WebGPU
 
-**Completato**, con aggiunte successive descritte in `CLAUDE.md`. Differenze rispetto al piano:
+**Completato e superato**: lo stato attuale è in `docs/PROJECT_SPEC.md`. Questo resta come storia. Differenze rispetto al piano:
 
 - Al posto del multigrid, una correzione esatta per strati orizzontali: basta per la colonna alta e costa molto meno.
 - L'SDF non si esporta da Baku: script e app condividono il profilo in `assets/bottle/profile.ts`.

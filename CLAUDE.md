@@ -1,7 +1,11 @@
 # Liquid bottle: contesto
 
 Demo 3D interattiva: una bottiglia di vetro con liquido che si trascina col mouse, cade, rimbalza e sciaborda.
-Il piano della riscrittura, con quello che è cambiato strada facendo, è in [PLAN.md](PLAN.md).
+Specifica, livelli di qualità e profilazione: [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md). Leggerla per prima.
+Il piano della prima riscrittura è in [PLAN.md](PLAN.md), storico.
+
+**Regole:** il progetto segue `../emmelleppi-template` (repo privato): valgono il suo `AGENTS.md` e `docs/context/`.
+Questo repo è pubblico: il motore può starci, quei documenti no.
 
 **Stato:** riscrittura completata, su `master`. L'ultima versione React/r3f/WebGL è il commit `8240bbb`.
 
@@ -13,51 +17,60 @@ Il piano della riscrittura, con quello che è cambiato strada facendo, è in [PL
 
 - Solo three.js + WebGPU + Vite + TypeScript. Niente React, r3f, GLSL: shader e compute in TSL.
 - WebGPU obbligatorio: senza, si mostra un messaggio. Nessun fallback WebGL.
+- Risoluzione e qualità statiche, scelte all'avvio. Niente materiali PBR o luci di three, niente `mx_noise` nei fragment.
 - Bottiglia originale (non la sagoma Coca-Cola), tappo sempre chiuso. Stappare e versare: escluso per ora.
-- Quattro bevande in `src/drinks.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale.
-- Niente Rapier: pesava 1 MB per un solo corpo contro sei piani. Il corpo rigido è in `src/physics/body.ts`.
+- Quattro bevande in `src/scenes/sceneConfig.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale.
+- Niente Rapier: pesava 1 MB per un solo corpo contro sei piani. Il corpo rigido è in `physics/body.ts`.
 - Suoni sintetizzati, nessun file audio.
 - Sfondo colorato fisso allo schermo: mette in evidenza la rifrazione.
 
 ## Comandi
 
-`pnpm dev`, `pnpm build` (type check + build), `assets/bottle/build.sh` (rigenera `public/bottle.glb`, serve Baku).
-URL: `?quality=low|medium|high`, `?drink=beer|cola|water|wine`, `?debug` (particelle grezze). In dev `window.app` espone l'app; `app.paused = true`
-permette di avanzare a mano con `app.advance(1/60)` e `app.render()`, utile per test ripetibili.
+`pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm test`, `pnpm golden` (confronto al pixel, desktop e telefono), `pnpm smoke:release`,
+`pnpm bench`, `pnpm og:update`. `assets/bottle/build.sh` rigenera `public/bottle.glb`, serve Baku.
+
+URL in produzione: `?profile`, `?stats`, `?quality=low|medium|high`, `?drink=beer|cola|water|wine`, `?dpr`, `?scale`.
+Solo in sviluppo: `?debug` (Tweakpane), `?debug&particles` (particelle grezze), `?fixTime`, `?hideUi`.
+In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine.step(1/60)` avanzano a mano.
 
 ## Mappa del codice
+
+`src/engine` viene dal template. La scena è in `src/scenes/BottleScene.ts`, il resto in `src/scenes/bottle/` (alias `@bottle`):
 
 | File | Cosa fa |
 |---|---|
 | `assets/bottle/profile.ts` | **Unica** descrizione della forma. La usano lo script Baku, l'SDF, i collider, la condensa |
-| `src/app.ts` | Mette insieme tutto; ordine di un frame in `advance` e `render` |
-| `src/bottle/shape.ts` | SDF 2D (raggio, y): x = cavità, y = superficie esterna |
-| `src/physics/body.ts` | Corpo rigido: contatti di una bottiglia (cerchi attorno all'asse) con dei piani |
-| `src/physics/world.ts` | Pareti, trascinamento, rialzarsi da sola, moto della bottiglia come forze apparenti |
-| `src/physics/pointer.ts` | Dito o mouse: prendere, doppio tocco, disegnare sulla condensa |
-| `src/core/motion.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
-| `src/core/quality.ts` | Livelli e risoluzione adattiva |
-| `src/audio/sound.ts` | Colpi, sciabordio, frizzare. `SoundEngine` funziona anche con `OfflineAudioContext` per le prove |
-| `src/ui/controls.ts` | Pulsanti in basso |
-| `src/bottle/label.ts` | Etichetta disegnata su canvas, davanti e retro |
-| `src/effects/lace.ts` | Schiuma attaccata all'interno del vetro |
-| `src/effects/puddle.ts` | Acqua sul pavimento: aloni, scie, schizzi |
-| `src/materials/cells.ts` | Rumore cellulare in una texture 3D |
-| `src/fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |
-| `src/fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
-| `src/fluid/surface.ts` | Texture 3D liscia (riempimento, schiuma) per il rendering |
-| `src/fluid/probe.ts` | Baricentro e volume del liquido riletti dalla CPU |
-| `src/effects/bubbles.ts` | Bollicine; `grid` dice a ogni cella quale bolla contiene |
-| `src/effects/condensation.ts` | Gocce e appannamento sulla superficie srotolata |
-| `src/effects/caustics.ts` | Ombra e caustiche: raggi dalla luce attraverso la bottiglia |
-| `src/materials/trace.ts` | Tracciamento del raggio attraverso vetro, liquido, aria, bolle, schiuma |
-| `src/materials/glass.ts` | Superficie esterna: riflessi, gocce, appannamento sopra l'interno tracciato |
-| `src/scene/studio.ts` | Luci dello studio, procedurali; direzione della luce principale |
+| `quality.ts` | Livelli statici, letti da tutti i moduli |
+| `stages.ts` | Gruppi di passi che il profiler misura e spegne |
+| `state.ts` | Valori modificabili da pulsanti e Tweakpane |
+| `shape.ts` | SDF 2D (raggio, y): x = cavità, y = superficie esterna |
+| `physics/body.ts` | Corpo rigido: contatti di una bottiglia (cerchi attorno all'asse) con dei piani |
+| `physics/world.ts` | Pareti, trascinamento, rialzarsi da sola, moto della bottiglia come forze apparenti |
+| `physics/pointer.ts` | Dito o mouse: prendere, doppio tocco, disegnare sulla condensa |
+| `physics/phone.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
+| `audio/sound.ts` | Colpi, sciabordio, frizzare, su `engine.audio` |
+| `ui/controls.ts` | Pulsanti in basso |
+| `label.ts` | Etichetta disegnata su canvas, davanti e retro |
+| `fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |
+| `fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
+| `fluid/surface.ts` | Texture 3D liscia (riempimento, schiuma) per il rendering |
+| `fluid/probe.ts` | Baricentro e volume del liquido riletti dalla CPU |
+| `effects/bubbles.ts` | Bollicine; `grid` dice a ogni cella quale bolla contiene |
+| `effects/condensation.ts` | Gocce e appannamento sulla superficie srotolata |
+| `effects/lace.ts` | Schiuma attaccata all'interno del vetro |
+| `effects/puddle.ts` | Acqua sul pavimento: aloni, scie, schizzi |
+| `effects/caustics.ts` | Ombra e caustiche: raggi dalla luce attraverso la bottiglia |
+| `materials/noise.ts` | Rumore precalcolato in texture |
+| `materials/trace.ts` | Tracciamento del raggio attraverso vetro, liquido, aria, bolle, schiuma |
+| `materials/glass.ts` | Superficie esterna: riflessi, gocce, appannamento sopra l'interno tracciato |
+| `materials/cap.ts` | Tappo |
+| `studio/studio.ts` | Luci dello studio, procedurali; direzione della luce principale |
 
 ## Cose da sapere prima di toccare
 
 - 1 unità = 1 cm, y in alto, base della bottiglia a y=0. La gravità è 250, non 981: sembra più naturale a schermo.
-- Il liquido vive nel sistema della bottiglia. Passo fisso 1/120 s, al massimo 4 passi per frame.
+- Il liquido vive nel sistema della bottiglia. La bottiglia ha passo fisso 1/120 s, al massimo 4 per frame;
+  il liquido ne accorpa alcuni secondo il livello (`physicsPerStep`), con il moto mediato (`MotionAverage`).
 - **TSL è pigro:** un'espressione viene scritta dove si usa, non dove si dichiara. Se dopo si modifica un suo ingrediente
   serve `.toVar()`. Ha già causato un bug nella divergenza.
 - Cicli annidati: usare `Loop(a, b, ({ i, j }) => …)`. Due `Loop` separati con `i` si coprono a vicenda.
@@ -68,17 +81,18 @@ permette di avanzare a mano con `app.advance(1/60)` e `app.render()`, utile per 
   Senza, il livello "respira" per secondi.
 - Le particelle ammassate vengono disperse a caso, altrimenti nello stesso angolo restano sovrapposte per sempre.
 
-- **Costo nel tracciamento:** quello che sta dentro `trace` si ripete fino a 190 volte per pixel. Il rumore procedurale lì
-  portava un frame a 51 ms con la schiuma: usare `cells` e mettere i calcoli pesanti dentro `If`.
+- **Costo nel tracciamento:** quello che sta dentro `trace` si ripete fino a 190 volte per pixel (50 su `low`). Il rumore procedurale lì
+  portava un frame a 51 ms con la schiuma: usare `cells` e `smoothNoise` e mettere i calcoli pesanti dentro `If`.
 - Le forze apparenti sono limitate in `setMotion`: oltre, la pressione non converge e il liquido perde volume.
+- Niente calcoli pesanti all'avvio in JavaScript: l'SDF della sagoma bloccava la pagina 0.7 s su M4 Max.
+- Ogni risorsa GPU va registrata nel `Disposer`. Ogni nuovo gruppo di passi va in uno stage, o il profiler non lo vede.
 - Misurare sempre anche dopo aver scosso la bottiglia, è il caso peggiore.
 
-## Valori verificati (M4 Max, qualità alta)
+## Valori verificati (M4 Max)
 
-- ~375k particelle, 60 fps a 2800×1800; rendering 3.5 ms a riposo, 4.3 ms con la schiuma.
-- JavaScript 330 kB compresso, modello 126 kB.
-- Pressione a riposo uguale a quella idrostatica (143), nessuna particella fuori dal vetro.
-- Volume: 253.6 cm³ a riposo; dopo gli scossoni torna lì, più l'espansione della schiuma residua.
+- Costo di ogni livello nella tabella di `docs/PROJECT_SPEC.md`; pronta in 1.0 s in formato telefono.
+- JavaScript 370 kB compresso, modello 126 kB. Profiler in un file a parte, scaricato solo con `?profile`.
+- Volume a riposo: 254.9 cm³ `high`, 245 `low`. Dopo gli scossoni torna lì, più l'espansione della schiuma residua.
 
 ## Strumenti su questa macchina
 

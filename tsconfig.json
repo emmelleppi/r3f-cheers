@@ -2,16 +2,32 @@
   "compilerOptions": {
     "target": "ES2023",
     "module": "ESNext",
-    "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "@webgpu/types"],
+    "moduleResolution": "bundler",
+    "types": ["@webgpu/types", "vite/client", "node"],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
     "resolveJsonModule": true,
+    "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@engine/*": ["./src/engine/*"],
+      "@core/*": ["./src/engine/core/*"],
+      "@math/*": ["./src/engine/math/*"],
+      "@motion/*": ["./src/engine/motion/*"],
+      "@input/*": ["./src/engine/input/*"],
+      "@assets/*": ["./src/engine/assets/*"],
+      "@audio/*": ["./src/engine/audio/*"],
+      "@backends/*": ["./src/engine/backends/*"],
+      "@debug/*": ["./src/engine/debug/*"],
+      "@scenes/*": ["./src/scenes/*"],
+      "@bottle/*": ["./src/scenes/bottle/*"],
+      "@profile": ["./assets/bottle/profile.ts"]
+    }
   },
-  "include": ["src", "assets/bottle/profile.json", "vite.config.ts"]
+  "include": ["src", "assets/bottle/profile.ts", "vite.config.ts"]
 }
