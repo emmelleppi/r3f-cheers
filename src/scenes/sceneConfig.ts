@@ -1,4 +1,4 @@
-import type { LabelDesign } from '@bottle/label';
+import type { LabelName } from '@bottle/label/designs';
 import type { PostProfileConfig } from '@core/Types';
 
 export interface Drink {
@@ -32,7 +32,7 @@ export interface Drink {
   readonly chill: number;
   /** How quickly it stops moving, 1/s. */
   readonly drag: number;
-  readonly label: LabelDesign;
+  readonly label: LabelName;
 }
 
 /**
@@ -79,15 +79,7 @@ export const DRINKS = {
     foamThick: '#ffe2d8',
     chill: 1,
     drag: 0.7,
-    label: {
-      title: 'LAGER',
-      kind: 'Slow brewed',
-      detail: '33 cl  ·  4.8% vol',
-      paper: '#f7efdc',
-      ink: '#1f3b2c',
-      accent: '#e2a126',
-      motif: 'sun',
-    },
+    label: 'bear',
   },
   cola: {
     name: 'Cola',
@@ -109,15 +101,7 @@ export const DRINKS = {
     foamThick: '#e3c49b',
     chill: 1,
     drag: 0.75,
-    label: {
-      title: 'COLA',
-      kind: 'Extra fizzy',
-      detail: '33 cl  ·  Kola nut & lime',
-      paper: '#c4281f',
-      ink: '#fff3e2',
-      accent: '#7d120d',
-      motif: 'bubbles',
-    },
+    label: 'toucan',
   },
   water: {
     name: 'Sparkling water',
@@ -139,15 +123,7 @@ export const DRINKS = {
     foamThick: '#ffffff',
     chill: 0.55,
     drag: 0.55,
-    label: {
-      title: 'ACQUA',
-      kind: 'Sparkling spring',
-      detail: '33 cl  ·  Serve cold',
-      paper: '#f2f8fa',
-      ink: '#1d4f7c',
-      accent: '#7fc0de',
-      motif: 'waves',
-    },
+    label: 'whale',
   },
   wine: {
     name: 'Red wine',
@@ -169,15 +145,7 @@ export const DRINKS = {
     foamThick: '#e6b3bd',
     chill: 0.35,
     drag: 0.65,
-    label: {
-      title: 'ROSSO',
-      kind: 'Vino da tavola',
-      detail: '33 cl  ·  12.5% vol',
-      paper: '#f4ecdf',
-      ink: '#4a0d1a',
-      accent: '#8d1f38',
-      motif: 'grapes',
-    },
+    label: 'fox',
   },
 } satisfies Record<string, Drink>;
 

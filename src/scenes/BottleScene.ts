@@ -14,7 +14,7 @@ import { LiquidProbe } from '@bottle/fluid/probe';
 import { Rest } from '@bottle/fluid/rest';
 import { FluidSolver, FOAM_SWELL } from '@bottle/fluid/solver';
 import { LiquidSurface } from '@bottle/fluid/surface';
-import { Label } from '@bottle/label';
+import { Label } from '@bottle/label/label';
 import { CapMaterial } from '@bottle/materials/cap';
 import { createGlassMaterial } from '@bottle/materials/glass';
 import { disposeNoise } from '@bottle/materials/noise';
@@ -131,6 +131,7 @@ export class BottleScene implements SceneController {
   preInit(): void {
     const { assets, settings } = this.engine;
     this.backend.queueGltf(assets, 'bottle', `${settings.assetsBaseUrl}bottle.glb`, { weight: 1 });
+    assets.queue({ id: 'fonts', weight: 1, load: () => Label.preload(DRINKS[state.drink].label) });
     assets.queue({
       id: 'wall',
       weight: 2,
@@ -267,6 +268,8 @@ export class BottleScene implements SceneController {
   private connect(meshes: THREE.Mesh[]): void {
     const { engine, physics, probe } = this;
     const { camera } = this.backend.cameraRig;
+    // The other labels need theirs as soon as somebody changes drink.
+    for (const { label } of Object.values(DRINKS)) void Label.preload(label);
     this.pointer = new BottlePointer(engine.canvas, camera, meshes, physics, this.condensation);
     if (!engine.settings.hideUi) this.controls = createControls(this);
 
@@ -506,7 +509,7 @@ export class BottleScene implements SceneController {
   setDrink(name: DrinkName): void {
     const { liquidColor, glassColor, capColor, label } = DRINKS[name];
     Object.assign(state, { drink: name, liquidColor, glassColor, capColor });
-    this.label.setDesign(label);
+    void this.label.setDesign(label);
     this.foamHead.pour(DRINKS[name]);
     this.engine.debugGui?.instance?.refresh();
   }

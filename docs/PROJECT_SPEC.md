@@ -10,7 +10,7 @@ Una bottiglia di vetro con un liquido vero dentro, da trascinare, lanciare e scu
 | `shaderLanguage` | TSL |
 | `assetFormat` | GLB con Meshopt, generato da Baku (`assets/bottle/build.sh`) |
 | `colorPipeline` | HDR lineare → bloom → tone mapping `neutral` → AA → sRGB con dither |
-| `allowedDependencies` | `three`; in sviluppo anche `tweakpane` |
+| `allowedDependencies` | `three`, font `@fontsource/*` (OFL) per le etichette; in sviluppo anche `tweakpane` |
 | `goldenCheckUrl` | `/?fixTime=2.5&hideUi&dpr=1&quality=high`, e `quality=low` a 585×1266 per il telefono |
 
 I valori estetici approvati sono in `src/scenes/sceneConfig.ts` (`LOOK`, `DRINKS`): ottimizzazioni e refactor non li toccano.

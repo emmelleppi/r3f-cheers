@@ -1,7 +1,7 @@
 import type { Lace } from '@bottle/effects/lace';
 import { cellIndex, H, toGrid } from '@bottle/fluid/grid';
 import type { LiquidSurface } from '@bottle/fluid/surface';
-import type { Label } from '@bottle/label';
+import type { Label } from '@bottle/label/label';
 import { QUALITY } from '@bottle/quality';
 import { bodyNormal, cavityNormal, glassDistances } from '@bottle/shape';
 import { studio } from '@bottle/studio/studio';

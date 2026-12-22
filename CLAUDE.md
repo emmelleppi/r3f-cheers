@@ -22,6 +22,8 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 - Bottiglia originale (non la sagoma Coca-Cola), tappo sempre chiuso. Stappare e versare: escluso per ora.
 - Quattro bevande in `src/scenes/sceneConfig.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale.
 - Niente Rapier: pesava 1 MB per un solo corpo contro sei piani. Il corpo rigido è in `physics/body.ts`.
+- Etichette in inglese, una serie con un animale per bevanda: Honey Bear (lager), Toucan (lime cola), Little Whale (acqua),
+  Night Fox (vino). Ognuna ha la sua forma. Pochi testi e grandi: sul telefono l'etichetta è larga circa 90 px.
 - Suoni sintetizzati, nessun file audio.
 - Sfondo colorato fisso allo schermo: mette in evidenza la rifrazione.
 
@@ -51,7 +53,9 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `physics/phone.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
 | `audio/sound.ts` | Colpi, sciabordio, frizzare, su `engine.audio` |
 | `ui/controls.ts` | Pulsanti in basso |
-| `label.ts` | Etichetta disegnata su canvas, davanti e retro |
+| `label/designs.ts` | Le quattro etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
+| `label/label.ts` | Etichetta incollata: canvas → texture, sagoma, davanti e retro |
+| `label/pen.ts`, `label/fonts.ts` | Aiuti per disegnare (testo ad arco, specchio), font scaricati da noi |
 | `fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |
 | `fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
 | `fluid/head.ts` | Vita della testa di schiuma: cresce scuotendo, poi si riassorbe |

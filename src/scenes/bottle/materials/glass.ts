@@ -1,5 +1,5 @@
 import type { Condensation } from '@bottle/effects/condensation';
-import type { Label } from '@bottle/label';
+import type { Label } from '@bottle/label/label';
 import { LIGHT, studio } from '@bottle/studio/studio';
 import {
   cameraPosition,

@@ -21,6 +21,11 @@
     "preview": "vite preview --host"
   },
   "dependencies": {
+    "@fontsource/abril-fatface": "5.3.1",
+    "@fontsource/fredoka": "5.3.1",
+    "@fontsource/josefin-sans": "5.3.1",
+    "@fontsource/lilita-one": "5.3.1",
+    "@fontsource/shrikhand": "5.3.1",
     "three": "0.188.0",
     "tweakpane": "^4.0.5"
   },

@@ -8,6 +8,21 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/abril-fatface':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/fredoka':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/josefin-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/lilita-one':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/shrikhand':
+        specifier: 5.3.1
+        version: 5.3.1
       three:
         specifier: 0.188.0
         version: 0.188.0
@@ -112,6 +127,21 @@ packages:
 
   '@dimforge/rapier3d-compat@0.21.0':
     resolution: {integrity: sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==}
+
+  '@fontsource/abril-fatface@5.3.1':
+    resolution: {integrity: sha512-YpdrHgEDl2vhUW5hfylpkHvqzAAchMdVEIp8vUm4OGMsSW+CoIM8Mkv9W09O2WkSTPleJ8VxDYlCnjyC6V3Faw==}
+
+  '@fontsource/fredoka@5.3.1':
+    resolution: {integrity: sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g==}
+
+  '@fontsource/josefin-sans@5.3.1':
+    resolution: {integrity: sha512-wjzZhlR2KVpMXxNiWjF89TpAKiPbz6IRcpJE/7cb9qTb+t8l0dQdLodaLiuTcH5+z/TvqOIHbFIqu5CbuCNXRA==}
+
+  '@fontsource/lilita-one@5.3.1':
+    resolution: {integrity: sha512-L/RE6BZiqJt75wu6A4a2Np1FONioWxEONPS1n67PuhusLZb5RnHZww9rog+IlVC4WLDmlMp6PZBKvcoPgrpuVA==}
+
+  '@fontsource/shrikhand@5.3.1':
+    resolution: {integrity: sha512-tla7NqpUaY+IwHzmMsNksON8L8f3UTpcr5MRYxDQxZjd0g7undU801m8SYndk+g9lDUBvkUp5yjDj9iA95BvBw==}
 
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
@@ -604,6 +634,16 @@ snapshots:
     optional: true
 
   '@dimforge/rapier3d-compat@0.21.0': {}
+
+  '@fontsource/abril-fatface@5.3.1': {}
+
+  '@fontsource/fredoka@5.3.1': {}
+
+  '@fontsource/josefin-sans@5.3.1': {}
+
+  '@fontsource/lilita-one@5.3.1': {}
+
+  '@fontsource/shrikhand@5.3.1': {}
 
   '@oxc-project/types@0.163.0': {}
 
