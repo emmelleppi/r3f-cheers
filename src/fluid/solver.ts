@@ -5,7 +5,7 @@ import {
 } from 'three/tsl';
 import { cavityNormal, glassDistances } from '../bottle/shape';
 import type { FrameMotion } from '../physics/world';
-import { CELLS, H, NX, NY, NZ, ORIGIN, buildOpenness, cellCoord, cellIndex, seedParticles, toGrid } from './grid';
+import { CELLS, H, NX, NY, NZ, ORIGIN, buildOpenness, cellCoord, cellIndex, onBorder, seedParticles, toGrid } from './grid';
 
 type Float = THREE.Node<'float'>;
 type Vec3 = THREE.Node<'vec3'>;
@@ -224,7 +224,7 @@ export class FluidSolver {
     return Fn(() => {
       const c = cellCoord(instanceIndex).toVar();
       const i = int(instanceIndex);
-      If(this.onBorder(c), () => {
+      If(onBorder(c), () => {
         this.cells.element(i).assign(vec4(0));
         Return();
       });
@@ -247,15 +247,10 @@ export class FluidSolver {
 
   private readonly isLiquid = (cell: Vec4, open: Vec4) => cell.x.greaterThan(0.5).and(open.w.greaterThan(0.02));
 
-  private onBorder(c: IVec3) {
-    return c.x.lessThan(1).or(c.y.lessThan(1)).or(c.z.lessThan(1))
-      .or(c.x.greaterThan(NX - 2)).or(c.y.greaterThan(NY - 2)).or(c.z.greaterThan(NZ - 2));
-  }
-
   private divergence(): THREE.ComputeNode {
     return Fn(() => {
       const c = cellCoord(instanceIndex).toVar();
-      If(this.onBorder(c), () => { Return(); });
+      If(onBorder(c), () => { Return(); });
       const i = int(instanceIndex);
       const cell = this.cells.element(i).toVar();
       const open = this.open.element(i).toVar();
@@ -324,7 +319,7 @@ export class FluidSolver {
   private invertDiagonal(): THREE.ComputeNode {
     return Fn(() => {
       const c = cellCoord(instanceIndex).toVar();
-      If(this.onBorder(c), () => { Return(); });
+      If(onBorder(c), () => { Return(); });
       const i = int(instanceIndex);
       const cell = this.cells.element(i).toVar();
       const diagonal = float(0).toVar();
@@ -370,7 +365,7 @@ export class FluidSolver {
   private sumLayers(): THREE.ComputeNode {
     return Fn(() => {
       const c = cellCoord(instanceIndex).toVar();
-      If(this.onBorder(c), () => { Return(); });
+      If(onBorder(c), () => { Return(); });
       const i = int(instanceIndex);
       const cell = this.cells.element(i).toVar();
       If(this.isLiquid(cell, this.open.element(i)).not(), () => { Return(); });
@@ -437,7 +432,7 @@ export class FluidSolver {
   private project(): THREE.ComputeNode {
     return Fn(() => {
       const c = cellCoord(instanceIndex).toVar();
-      If(this.onBorder(c), () => { Return(); });
+      If(onBorder(c), () => { Return(); });
       const i = int(instanceIndex);
       const v = this.velocity.element(i).toVar();
       const open = this.open.element(i).toVar();
@@ -475,7 +470,7 @@ export class FluidSolver {
       const i = int(instanceIndex);
       const v = from.element(i).toVar();
       const known = int(v.w).toVar();
-      If(this.onBorder(c).not().and(known.notEqual(7)), () => {
+      If(onBorder(c).not().and(known.notEqual(7)), () => {
         const sum = vec3(0).toVar();
         const weight = vec3(0).toVar();
         for (let a = 0; a < 3; a++) {

@@ -1,13 +1,18 @@
 import * as THREE from 'three/webgpu';
-import { positionWorld, screenUV, smoothstep } from 'three/tsl';
+import { screenUV, smoothstep } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { params } from './core/params';
+import { createPipeline } from './core/post';
 import { createParticleView } from './fluid/debug';
 import { LiquidProbe } from './fluid/probe';
 import { FluidSolver } from './fluid/solver';
+import { LiquidSurface } from './fluid/surface';
+import { createGlassMaterial } from './materials/glass';
+import { BottleOptics, setAbsorption } from './materials/trace';
 import { enableDragging } from './physics/drag';
 import { PhysicsWorld, STEP } from './physics/world';
 import { Backdrop } from './scene/backdrop';
+import { createFloor, type Behind } from './scene/floor';
 import { createStudioEnvironment } from './scene/studio';
 
 const MAX_STEPS = 4;
@@ -18,11 +23,18 @@ export class App {
   readonly bottle = new THREE.Group();
   readonly solver: FluidSolver;
   readonly probe: LiquidProbe;
+  readonly surface: LiquidSurface;
+  readonly optics: BottleOptics;
   /** Frames can be stepped by hand in tests. */
   paused = false;
 
   private readonly backdrop: Backdrop;
   private readonly cap = new THREE.MeshStandardNodeMaterial({ metalness: 1, roughness: 0.28 });
+  private readonly pipeline: THREE.RenderPipeline;
+  /** The inside of the bottle is traced on its own, so the outer surface can blur and bend it. */
+  private readonly interior = new THREE.Group();
+  private readonly interiorScene = new THREE.Scene();
+  private readonly interiorTarget = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType });
   private time = 0;
   private last = 0;
 
@@ -45,25 +57,33 @@ export class App {
     this.scene.backgroundNode = this.backdrop.color(screenUV);
     this.scene.environment = createStudioEnvironment(renderer);
 
-    const floorMaterial = new THREE.MeshBasicNodeMaterial();
-    floorMaterial.colorNode = this.backdrop
-      .color(screenUV)
-      .mul(smoothstep(1, 6, positionWorld.xz.length()).mul(0.3).add(0.7));
-    this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), floorMaterial));
+    const behind: Behind = (uv, ground) =>
+      this.backdrop.color(uv).mul(smoothstep(1, 6, ground.xz.length()).mul(0.3).add(0.7));
+    this.scene.add(createFloor(behind));
+
+    this.solver = new FluidSolver(renderer, { level: 12, particlesPerCell: 6, pressureIterations: 18 });
+    this.probe = new LiquidProbe(renderer, this.solver);
+    this.surface = new LiquidSurface(renderer, this.solver);
+    this.optics = new BottleOptics(this.surface);
 
     const part = (name: string) => (model.getObjectByName(name) as THREE.Mesh).geometry;
-    const glass = new THREE.MeshPhysicalNodeMaterial({ transparent: true, opacity: 0.15, roughness: 0.05 });
+    const traced = this.optics.createMaterial(behind);
+    this.interior.add(new THREE.Mesh(part('Glass'), traced), new THREE.Mesh(part('Lettering'), traced));
+    this.interiorScene.add(this.interior);
+
+    const glass = createGlassMaterial(this.interiorTarget.texture);
     const meshes = [
       new THREE.Mesh(part('Glass'), glass),
       new THREE.Mesh(part('Lettering'), glass),
       new THREE.Mesh(part('Cap'), this.cap),
     ];
     this.bottle.add(...meshes);
+    if (new URLSearchParams(location.search).has('debug')) {
+      meshes[0]!.visible = meshes[1]!.visible = false;
+      this.bottle.add(createParticleView(this.solver));
+    }
     this.scene.add(this.bottle);
-
-    this.solver = new FluidSolver(renderer, { level: 12, particlesPerCell: 6, pressureIterations: 18 });
-    this.probe = new LiquidProbe(renderer, this.solver);
-    this.bottle.add(createParticleView(this.solver));
+    this.pipeline = createPipeline(renderer, this.scene, this.camera);
 
     enableDragging(renderer.domElement, this.camera, meshes, physics);
   }
@@ -71,6 +91,8 @@ export class App {
   resize(width: number, height: number): void {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height);
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.interiorTarget.setSize(size.x, size.y);
     this.camera.aspect = width / height;
     // Step back on narrow screens so there is always room to throw the bottle around.
     const distance = Math.max(60, 34 / this.camera.aspect);
@@ -107,7 +129,16 @@ export class App {
 
   render(): void {
     this.cap.color.set(params.capColor);
+    setAbsorption(this.optics.glassAbsorption.value, params.glassColor, 0.9);
+    setAbsorption(this.optics.liquidAbsorption.value, params.liquidColor, 5);
     this.physics.pose(this.bottle, this.time / STEP);
-    this.renderer.render(this.scene, this.camera);
+    this.interior.position.copy(this.bottle.position);
+    this.interior.quaternion.copy(this.bottle.quaternion);
+
+    this.surface.update();
+    this.renderer.setRenderTarget(this.interiorTarget);
+    this.renderer.render(this.interiorScene, this.camera);
+    this.renderer.setRenderTarget(null);
+    this.pipeline.render();
   }
 }

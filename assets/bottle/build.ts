@@ -8,7 +8,7 @@ type Vec3 = [number, number, number];
 const SEGMENTS = 128;
 
 /** Grid of `rings` closed loops to a mesh. Loops at radius 0 collapse to a single vertex. */
-async function revolve(name: string, rings: { at: (angle: number) => Vec3; pole?: boolean }[], segments: number, flip = false) {
+async function revolve(name: string, rings: { at: (angle: number) => Vec3; pole?: boolean }[], segments: number) {
   const positions: number[] = [];
   const faces: number[] = [];
   const sizes: number[] = [];
@@ -18,8 +18,9 @@ async function revolve(name: string, rings: { at: (angle: number) => Vec3; pole?
     const count = ring.pole ? 1 : segments;
     for (let i = 0; i < count; i++) positions.push(...ring.at((i / segments) * Math.PI * 2));
   }
+  // Rings go up the outside, so this order faces outwards.
   const face = (...v: number[]) => {
-    faces.push(...(flip ? v.reverse() : v));
+    faces.push(...v);
     sizes.push(v.length);
   };
   for (let r = 0; r + 1 < rings.length; r++) {
@@ -73,8 +74,8 @@ await ba.session.reset({ width: 900, height: 1200, fps: 24 });
 // Glass: one closed shell, outside then back down the inside.
 const outer = simplify(outerProfile(), 0.003);
 const inner = simplify(innerProfile(), 0.003);
-const glass = await revolve('Glass', outer.map(ring), SEGMENTS, true);
-const shell = await revolve('Shell', [...outer, ...[...inner].reverse()].map(ring), SEGMENTS, true);
+const glass = await revolve('Glass', outer.map(ring), SEGMENTS);
+const shell = await revolve('Shell', [...outer, ...[...inner].reverse()].map(ring), SEGMENTS);
 smoothShade(glass, 60);
 smoothShade(shell, 60);
 

@@ -22,6 +22,11 @@ export const cellCoord = (index: THREE.Node<'uint'>): THREE.Node<'ivec3'> => {
   return ivec3(i.mod(NX), i.div(NX).mod(NY), i.div(NX * NY));
 };
 
+/** The outermost cells are never open and have no neighbours on one side. */
+export const onBorder = (c: THREE.Node<'ivec3'>): THREE.Node<'bool'> =>
+  c.x.lessThan(1).or(c.y.lessThan(1)).or(c.z.lessThan(1))
+    .or(c.x.greaterThan(NX - 2)).or(c.y.greaterThan(NY - 2)).or(c.z.greaterThan(NZ - 2));
+
 export const toGrid = (p: THREE.Node<'vec3'>): THREE.Node<'vec3'> => p.sub(origin).mul(float(1 / H));
 
 /** Texture coordinates of a point in the bottle's frame. */
