@@ -13,13 +13,16 @@ Il piano della riscrittura, con quello che è cambiato strada facendo, è in [PL
 
 - Solo three.js + WebGPU + Vite + TypeScript. Niente React, r3f, GLSL: shader e compute in TSL.
 - WebGPU obbligatorio: senza, si mostra un messaggio. Nessun fallback WebGL.
-- Bottiglia originale (non la sagoma Coca-Cola), vetro verde chiaro, liquido ambrato, tappo sempre chiuso.
+- Bottiglia originale (non la sagoma Coca-Cola), tappo sempre chiuso. Stappare e versare: escluso per ora.
+- Quattro bevande in `src/drinks.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale.
+- Niente Rapier: pesava 1 MB per un solo corpo contro sei piani. Il corpo rigido è in `src/physics/body.ts`.
+- Suoni sintetizzati, nessun file audio.
 - Sfondo colorato fisso allo schermo: mette in evidenza la rifrazione.
 
 ## Comandi
 
 `pnpm dev`, `pnpm build` (type check + build), `assets/bottle/build.sh` (rigenera `public/bottle.glb`, serve Baku).
-URL: `?quality=low|medium|high`, `?debug` (particelle grezze). In dev `window.app` espone l'app; `app.paused = true`
+URL: `?quality=low|medium|high`, `?drink=beer|cola|water|wine`, `?debug` (particelle grezze). In dev `window.app` espone l'app; `app.paused = true`
 permette di avanzare a mano con `app.advance(1/60)` e `app.render()`, utile per test ripetibili.
 
 ## Mappa del codice
@@ -29,7 +32,17 @@ permette di avanzare a mano con `app.advance(1/60)` e `app.render()`, utile per 
 | `assets/bottle/profile.ts` | **Unica** descrizione della forma. La usano lo script Baku, l'SDF, i collider, la condensa |
 | `src/app.ts` | Mette insieme tutto; ordine di un frame in `advance` e `render` |
 | `src/bottle/shape.ts` | SDF 2D (raggio, y): x = cavità, y = superficie esterna |
-| `src/physics/world.ts` | Rapier, trascinamento, moto della bottiglia come forze apparenti |
+| `src/physics/body.ts` | Corpo rigido: contatti di una bottiglia (cerchi attorno all'asse) con dei piani |
+| `src/physics/world.ts` | Pareti, trascinamento, rialzarsi da sola, moto della bottiglia come forze apparenti |
+| `src/physics/pointer.ts` | Dito o mouse: prendere, doppio tocco, disegnare sulla condensa |
+| `src/core/motion.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
+| `src/core/quality.ts` | Livelli e risoluzione adattiva |
+| `src/audio/sound.ts` | Colpi, sciabordio, frizzare. `SoundEngine` funziona anche con `OfflineAudioContext` per le prove |
+| `src/ui/controls.ts` | Pulsanti in basso |
+| `src/bottle/label.ts` | Etichetta disegnata su canvas, davanti e retro |
+| `src/effects/lace.ts` | Schiuma attaccata all'interno del vetro |
+| `src/effects/puddle.ts` | Acqua sul pavimento: aloni, scie, schizzi |
+| `src/materials/cells.ts` | Rumore cellulare in una texture 3D |
 | `src/fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |
 | `src/fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
 | `src/fluid/surface.ts` | Texture 3D liscia (riempimento, schiuma) per il rendering |
@@ -55,9 +68,15 @@ permette di avanzare a mano con `app.advance(1/60)` e `app.render()`, utile per 
   Senza, il livello "respira" per secondi.
 - Le particelle ammassate vengono disperse a caso, altrimenti nello stesso angolo restano sovrapposte per sempre.
 
+- **Costo nel tracciamento:** quello che sta dentro `trace` si ripete fino a 190 volte per pixel. Il rumore procedurale lì
+  portava un frame a 51 ms con la schiuma: usare `cells` e mettere i calcoli pesanti dentro `If`.
+- Le forze apparenti sono limitate in `setMotion`: oltre, la pressione non converge e il liquido perde volume.
+- Misurare sempre anche dopo aver scosso la bottiglia, è il caso peggiore.
+
 ## Valori verificati (M4 Max, qualità alta)
 
-- ~375k particelle; circa 6 ms per frame a 2800×1800, 60 fps.
+- ~375k particelle, 60 fps a 2800×1800; rendering 3.5 ms a riposo, 4.3 ms con la schiuma.
+- JavaScript 330 kB compresso, modello 126 kB.
 - Pressione a riposo uguale a quella idrostatica (143), nessuna particella fuori dal vetro.
 - Volume: 253.6 cm³ a riposo; dopo gli scossoni torna lì, più l'espansione della schiuma residua.
 
@@ -68,5 +87,5 @@ permette di avanzare a mano con `app.advance(1/60)` e `app.render()`, utile per 
   - È disponibile la 0.7.5 (`ba update`).
   - Usare sempre `--session <nome>`, salvare prima di chiudere, chiudere solo le proprie sessioni.
   - Riferimento: `ba guide`, `ba describe <comando>`. Script in JavaScript, Z in alto, metri.
-- Versioni correnti su npm al 2026-12-22: three 0.188.0, vite 8.4.5, typescript 7.1.2, @dimforge/rapier3d-compat 0.21.0.
+- Versioni correnti su npm al 2026-12-22: three 0.188.0, vite 8.4.5, typescript 7.1.2.
 - three 0.188 include `Storage3DTexture`, `SMAANode`, `TRAANode`, `BloomNode`, `Inspector`, `lil-gui`.

@@ -12,12 +12,14 @@ import { Caustics } from './effects/caustics';
 import { Condensation } from './effects/condensation';
 import { Lace } from './effects/lace';
 import { Puddle } from './effects/puddle';
+import { Label } from './bottle/label';
+import { DRINKS, type Drink, type DrinkName } from './drinks';
 import { createParticleView } from './fluid/debug';
 import { LiquidProbe } from './fluid/probe';
 import { FluidSolver } from './fluid/solver';
 import { LiquidSurface } from './fluid/surface';
 import { createGlassMaterial } from './materials/glass';
-import { BottleOptics, setAbsorption } from './materials/trace';
+import { BottleOptics, absorption } from './materials/trace';
 import { BottlePointer } from './physics/pointer';
 import { PhysicsWorld, STEP } from './physics/world';
 import { Backdrop } from './scene/backdrop';
@@ -47,6 +49,7 @@ export class App {
   readonly probe: LiquidProbe;
   readonly surface: LiquidSurface;
   readonly optics: BottleOptics;
+  readonly label = new Label(DRINKS[params.drink].label);
   readonly caustics: Caustics;
   readonly bubbles: Bubbles;
   readonly condensation: Condensation;
@@ -104,7 +107,7 @@ export class App {
     this.condensation = new Condensation(renderer, this.solver, this.surface);
     this.lace = new Lace(renderer, this.surface);
     this.puddle = new Puddle(renderer);
-    this.optics = new BottleOptics(this.surface, this.bubbles.grid, this.lace);
+    this.optics = new BottleOptics(this.surface, this.bubbles.grid, this.lace, this.label);
     this.caustics = new Caustics(renderer, this.optics);
 
     // Points above the floor belong to the wall, which the bottle does not darken.
@@ -119,7 +122,7 @@ export class App {
     this.interior.add(new THREE.Mesh(part('Glass'), traced), new THREE.Mesh(part('Lettering'), traced));
     this.interiorScene.add(this.interior);
 
-    const glass = createGlassMaterial(this.interiorTarget.texture, this.condensation);
+    const glass = createGlassMaterial(this.interiorTarget.texture, this.condensation, this.label);
     const meshes = [
       new THREE.Mesh(part('Glass'), glass),
       new THREE.Mesh(part('Lettering'), glass),
@@ -136,7 +139,7 @@ export class App {
     this.physics.onKnock = (speed, height) => {
       this.sound.knock(speed, height > 20);
       const { x, z } = this.bottle.position;
-      if (speed > 25) this.puddle.throwDrops(x, z, Math.min(1, speed / 110) * params.condensation);
+      if (speed > 25) this.puddle.throwDrops(x, z, Math.min(1, speed / 110) * this.condensation.amount.value);
       if (speed > 45 && this.phone.active) navigator.vibrate?.(Math.min(30, speed / 5));
     };
     this.ready = new Promise((resolve) => { this.started = resolve; });
@@ -148,7 +151,7 @@ export class App {
   private warmUp(): void {
     this.solver.step();
     for (let i = 0; i < 12; i++) this.surface.update();
-    this.condensation.amount.value = params.condensation;
+    this.condensation.amount.value = params.condensation * DRINKS[params.drink].chill;
     for (let i = 0; i < 420; i++) this.condensation.update(1 / 30);
   }
 
@@ -167,13 +170,18 @@ export class App {
     this.camera.updateProjectionMatrix();
     this.backdrop.resize(this.camera.aspect);
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(15)) * distance;
-    this.physics.setView(halfHeight * this.camera.aspect, 11.5 + halfHeight);
+    // A little narrower than the screen, which shows less of what is closer to the camera.
+    this.physics.setView(halfHeight * this.camera.aspect * 0.95, 11.5 + halfHeight);
   }
 
   frame(now: number): void {
     if (this.paused) return;
     const delta = Math.min(0.1, (now - this.last) / 1000);
-    if (this.resolution.update((now - this.last) / 1000)) this.resize(this.size.width, this.size.height);
+    if (this.resolution.update((now - this.last) / 1000)) {
+      this.resize(this.size.width, this.size.height);
+      // Fewer pixels did not help, a lighter simulation might.
+      this.solver.iterations = this.resolution.helpless ? 7 : this.quality.pressureIterations;
+    }
     this.last = now;
     this.advance(delta);
     this.render();
@@ -197,7 +205,7 @@ export class App {
       this.physics.setLiquid(this.probe.volume * 1.01, this.probe.center);
       this.slosh = Math.max(this.slosh, Math.min(1, Math.max(0, this.probe.speed - 1.5) / 28));
     });
-    this.sound.update({ slosh: this.slosh, fizz: this.fizz * params.bubbles }, delta);
+    this.sound.update({ slosh: this.slosh, fizz: Math.min(1, this.fizz * this.bubbles.amount.value) }, delta);
     this.slosh *= Math.exp(-7 * delta);
   }
 
@@ -213,16 +221,35 @@ export class App {
     this.solver.step();
   }
 
+  /** Changes what is in the bottle, along with its glass, cap and label. */
+  setDrink(name: DrinkName): void {
+    const { liquidColor, glassColor, capColor, label } = DRINKS[name];
+    Object.assign(params, { drink: name, liquidColor, glassColor, capColor });
+    this.label.setDesign(label);
+  }
+
+  private applyParams(): void {
+    const drink: Drink = DRINKS[params.drink];
+    // Colours blend over a few frames when the drink changes.
+    const blend = this.frames === 0 ? 1 : 0.12;
+    this.cap.color.lerp(new THREE.Color(params.capColor), blend);
+    this.optics.glassAbsorption.value.lerp(absorption(params.glassColor, 0.9), blend);
+    this.optics.liquidAbsorption.value.lerp(absorption(params.liquidColor, drink.depth), blend);
+    this.optics.foamThin.value.lerp(new THREE.Color(drink.foamThin), blend);
+    this.optics.foamThick.value.lerp(new THREE.Color(drink.foamThick), blend);
+
+    this.condensation.amount.value = params.condensation * drink.chill;
+    this.puddle.amount.value = Math.min(1, this.condensation.amount.value * 1.5);
+    this.bubbles.amount.value = params.bubbles * drink.gas;
+    this.solver.foamAmount.value = params.foam * drink.foam;
+    this.solver.foamDecay.value = drink.foamDecay;
+    this.solver.drag.value = drink.drag;
+    this.lace.amount.value = drink.lace;
+    this.label.amount.value = params.label ? 1 : 0;
+  }
+
   render(): void {
-    this.cap.color.set(params.capColor);
-    this.condensation.amount.value = params.condensation;
-    this.puddle.amount.value = Math.min(1, params.condensation * 1.5);
-    this.bubbles.amount.value = params.bubbles;
-    this.optics.foamThin.value.set(0.86, 0.66, 0.36);
-    this.optics.foamThick.value.set(0.97, 0.92, 0.82);
-    this.solver.foamAmount.value = params.foam;
-    setAbsorption(this.optics.glassAbsorption.value, params.glassColor, 0.9);
-    setAbsorption(this.optics.liquidAbsorption.value, params.liquidColor, 5);
+    this.applyParams();
     this.physics.pose(this.bottle, this.time / STEP);
     this.interior.position.copy(this.bottle.position);
     this.interior.quaternion.copy(this.bottle.quaternion);

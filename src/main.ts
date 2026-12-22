@@ -21,8 +21,8 @@ async function main(): Promise<void> {
   const resize = () => app.resize(window.innerWidth, window.innerHeight);
   window.addEventListener('resize', resize);
   resize();
-  createGui();
-  createControls(app);
+  const gui = createGui();
+  createControls(app, () => { for (const controller of gui.controllersRecursive()) controller.updateDisplay(); });
   if (import.meta.env.DEV) Object.assign(window, { app });
   await renderer.setAnimationLoop((time) => app.frame(time));
   await app.ready;

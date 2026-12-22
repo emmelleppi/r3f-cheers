@@ -3,6 +3,7 @@ import {
   Fn, cameraPosition, cameraViewMatrix, clamp, dot, float, max, mix, modelWorldMatrix, modelWorldMatrixInverse, mx_noise_float, normalWorld, positionLocal,
   positionWorld, pow, reflect, screenUV, smoothstep, texture, vec3, vec4,
 } from 'three/tsl';
+import type { Label } from '../bottle/label';
 import type { Condensation } from '../effects/condensation';
 import { LIGHT, studio } from '../scene/studio';
 import { schlick } from './trace';
@@ -13,7 +14,7 @@ type Vec2 = THREE.Node<'vec2'>;
  * Outer surface of the bottle: reflections and condensation on top of the refracted
  * inside. Mist blurs what is behind it and every drop is a small lens.
  */
-export function createGlassMaterial(inside: THREE.Texture, water: Condensation): THREE.NodeMaterial {
+export function createGlassMaterial(inside: THREE.Texture, water: Condensation, label: Label): THREE.NodeMaterial {
   const material = new THREE.NodeMaterial();
   // Alpha is 0 outside the bottle's outline, dividing by it keeps blurred edges clean.
   const behind = (uv: Vec2, blur: THREE.Node<'float'>) => {
@@ -46,13 +47,19 @@ export function createGlassMaterial(inside: THREE.Texture, water: Condensation):
     const scatter = vec3(0.8, 0.86, 0.9).mul(facing.mul(0.6).add(0.45));
     seen.assign(mix(seen, scatter, fog.mul(grain.mul(0.16).add(0.13))));
 
+    const paper = smoothstep(0.012, -0.012, label.distance(positionLocal)).toVar();
+    const lamp = max(dot(flat, vec3(-0.45, 0.4, 0.8)), 0).mul(0.62).add(0.36);
+    // Paper gets darker where it is damp.
+    const damp = mist.mul(patchy).mul(0.1).oneMinus();
+    seen.assign(mix(seen, label.front(positionLocal).mul(lamp).mul(damp), paper));
+
     // A drop focuses the light that enters on one side onto the other.
     const side = dot(lean, toLight).toVar();
     seen.mulAssign(mix(float(1), clamp(side.mul(-0.55).add(1.06), 0.35, 1.9), drop));
     const glint = pow(max(dot(n, half), 0), 260).mul(drop).mul(2.2);
 
     const f = schlick(max(dot(n, v), 0), mix(float(0.043), float(0.025), drop)).toVar();
-    const reflected = studio(reflect(v.negate(), n)).mul(fog.mul(0.55).oneMinus());
+    const reflected = studio(reflect(v.negate(), n)).mul(fog.mul(0.55).oneMinus()).mul(paper.mul(drop.oneMinus()).mul(0.75).oneMinus());
     return vec4(seen.mul(f.oneMinus()).add(reflected.mul(f)).add(glint), 1);
   })();
   return material;

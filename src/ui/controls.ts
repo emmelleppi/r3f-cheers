@@ -1,5 +1,7 @@
 import type { Sound } from '../audio/sound';
 import { PhoneMotion } from '../core/motion';
+import { params } from '../core/params';
+import { DRINKS, DRINK_NAMES, type DrinkName } from '../drinks';
 import type { BottlePointer } from '../physics/pointer';
 
 const icon = (path: string) =>
@@ -25,21 +27,54 @@ export function toggle(
 }
 
 export interface ControlTargets {
+  setDrink(name: DrinkName): void;
   pointer: BottlePointer;
   sound: Sound;
   phone: PhoneMotion;
 }
 
-export function createControls({ pointer, sound, phone }: ControlTargets): void {
+/** One coloured dot per drink. The choice goes in the address, so it can be shared. */
+function drinkPicker(choose: (name: DrinkName) => void): HTMLElement {
+  const group = document.createElement('div');
+  group.className = 'drinks';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Drink');
+  for (const name of DRINK_NAMES) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.title = DRINKS[name].name;
+    button.setAttribute('aria-label', DRINKS[name].name);
+    button.setAttribute('aria-pressed', String(name === params.drink));
+    button.style.setProperty('--liquid', DRINKS[name].liquidColor);
+    button.addEventListener('click', () => {
+      choose(name);
+      for (const other of group.children) other.setAttribute('aria-pressed', String(other === button));
+      const url = new URL(location.href);
+      url.searchParams.set('drink', name);
+      history.replaceState(null, '', url);
+    });
+    group.append(button);
+  }
+  return group;
+}
+
+export function createControls(app: ControlTargets, changed: () => void): void {
+  const { pointer, sound, phone } = app;
   const bar = document.createElement('div');
   bar.id = 'controls';
-  bar.append(toggle('Draw', 'draw', false, (on) => (pointer.drawing = on)));
-  bar.append(toggle('Sound', 'sound', !sound.muted, (on) => {
+  const tools = document.createElement('div');
+  tools.className = 'tools';
+  bar.append(drinkPicker((name) => {
+    app.setDrink(name);
+    changed();
+  }), tools);
+  tools.append(toggle('Draw', 'draw', false, (on) => (pointer.drawing = on)));
+  tools.append(toggle('Sound', 'sound', !sound.muted, (on) => {
     sound.setMuted(!on);
     return on;
   }));
   if (PhoneMotion.available) {
-    bar.append(toggle('Shake', 'shake', false, async (on) => {
+    tools.append(toggle('Shake', 'shake', false, async (on) => {
       if (on) return phone.start();
       phone.stop();
       return false;

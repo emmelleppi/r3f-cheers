@@ -1,11 +1,17 @@
-/** Everything the GUI can change. Uniforms are synced from here once per frame. */
+import { DRINKS, askedDrink, type DrinkName } from '../drinks';
+
+const drink = askedDrink();
+const { liquidColor, glassColor, capColor } = DRINKS[drink];
+
+/** Everything the interface can change. Uniforms are synced from here once per frame. */
 export const params = {
-  liquidColor: '#e08a12',
-  glassColor: '#9fd8b4',
-  capColor: '#d9a520',
+  drink: drink as DrinkName,
+  liquidColor: liquidColor as string,
+  glassColor: glassColor as string,
+  capColor: capColor as string,
+  /** Relative to the drink's own. */
   bubbles: 1,
   foam: 1,
   condensation: 1,
+  label: true,
 };
-
-export type Params = typeof params;

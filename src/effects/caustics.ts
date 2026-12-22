@@ -64,7 +64,7 @@ export class Caustics {
         If(distance.lessThan(0.01), () => { Break(); });
         p.addAssign(direction.mul(distance));
       });
-      If(distance.greaterThan(0.02), () => { Return(); });
+      If(distance.greaterThan(0.02).or(optics.label.covers(p)), () => { Return(); });
 
       const n = bodyNormal(p).toVar();
       const facing = dot(n, direction).negate().toVar();

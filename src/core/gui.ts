@@ -10,6 +10,7 @@ export function createGui(): GUI {
   gui.add(params, 'bubbles', 0, 3, 0.01);
   gui.add(params, 'foam', 0, 2, 0.01);
   gui.add(params, 'condensation', 0, 1, 0.01);
+  gui.add(params, 'label');
   gui.add({ quality: qualityName() }, 'quality', QUALITY_NAMES).onChange((name: QualityName) => switchQuality(name));
   if (window.innerWidth < 700) gui.close();
   return gui;

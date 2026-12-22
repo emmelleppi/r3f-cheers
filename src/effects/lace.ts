@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, atan, clamp, cos, float, floor, fract, instanceIndex, instancedArray, int, max, min, mix, mx_worley_noise_float,
+  Fn, If, atan, clamp, cos, float, floor, fract, instanceIndex, instancedArray, int, max, min, mix,
   sin, smoothstep, texture, textureStore, uniform, uvec2, vec2, vec3, vec4,
 } from 'three/tsl';
 import { HEIGHT, innerProfile } from '../../assets/bottle/profile';
+import { cells } from '../materials/cells';
 import type { LiquidSurface } from '../fluid/surface';
 
-type Float = THREE.Node<'float'>;
 type Vec3 = THREE.Node<'vec3'>;
 
 const WIDTH = 384;
@@ -72,13 +72,16 @@ export class Lace {
   }
 
   /** How much of the light is stopped at a point of the inner wall, 0..1. */
-  cover(p: Vec3): Float {
+  readonly cover = Fn(([p]: [Vec3]) => {
     const uv = vec2(fract(atan(p.x, p.z).div(TAU).add(1)), clamp(p.y.div(HEIGHT), 0, 1));
     const film = texture(this.map, uv).level(float(0)).x.mul(smoothstep(LOWEST - 0.3, LOWEST, p.y)).toVar();
-    // The film breaks up into a net around growing holes.
-    const holes = mx_worley_noise_float(p.mul(vec3(2.6, 2.1, 2.6))).toVar();
-    const fine = mx_worley_noise_float(p.mul(9));
-    const net = holes.mul(0.75).add(fine.mul(0.35));
-    return smoothstep(0, 0.3, film.mul(0.72).sub(max(net.oneMinus(), 0))).mul(0.8);
-  }
+    const result = float(0).toVar();
+    // Thinner films are all holes.
+    If(film.greaterThan(0.1), () => {
+      // The film breaks up into a net around growing holes.
+      const net = cells(p.mul(vec3(2.6, 2.1, 2.6))).mul(0.75).add(cells(p.mul(9)).mul(0.35));
+      result.assign(smoothstep(0, 0.3, film.mul(0.72).sub(max(net.oneMinus(), 0))).mul(0.8));
+    });
+    return result;
+  });
 }

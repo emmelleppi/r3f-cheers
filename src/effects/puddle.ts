@@ -82,18 +82,23 @@ export class Puddle {
 
   /** Adds the water to the colour of the floor at a world position. */
   wet(color: Vec3, ground: Vec3): Vec3 {
+    const result = color.toVar();
     const uv = vec2(ground.x.div(SIZE.x), ground.z.div(SIZE.z)).add(0.5).toVar();
     const at = (dx: number, dz: number) =>
       smoothstep(0.02, 0.5, texture(this.map, uv.add(vec2(dx / WIDTH, dz / ROWS))).level(float(0)).x);
     const inside = min(min(uv.x, uv.x.oneMinus()), min(uv.y, uv.y.oneMinus()));
     const water = at(0, 0).mul(smoothstep(0, 0.02, inside)).mul(smoothstep(0.06, 0.01, ground.y)).toVar();
-    const slope = vec2(at(1, 0).sub(at(-1, 0)), at(0, 1).sub(at(0, -1))).mul(0.55);
-    const n = vec3(slope.x.negate(), 1, slope.y.negate()).normalize().toVar();
-    const v = cameraPosition.sub(ground).normalize().toVar();
-    const shine = schlick(max(dot(n, v), 0), 0.025);
-    // Thicker edges bend the light: one side is darker, the other brighter.
-    const lens = slope.x.mul(-0.5).add(slope.y.mul(0.35)).add(1).clamp(0.6, 1.25);
-    const seen = color.mul(vec3(0.86, 0.885, 0.91)).mul(lens).add(studio(reflect(v.negate(), n)).mul(shine).mul(0.6));
-    return mix(color, seen, water);
+    // Most of the floor is dry.
+    If(water.greaterThan(0.002), () => {
+      const slope = vec2(at(1, 0).sub(at(-1, 0)), at(0, 1).sub(at(0, -1))).mul(0.55).toVar();
+      const n = vec3(slope.x.negate(), 1, slope.y.negate()).normalize().toVar();
+      const v = cameraPosition.sub(ground).normalize().toVar();
+      const shine = schlick(max(dot(n, v), 0), 0.025);
+      // Thicker edges bend the light: one side is darker, the other brighter.
+      const lens = slope.x.mul(-0.5).add(slope.y.mul(0.35)).add(1).clamp(0.6, 1.25);
+      const seen = result.mul(vec3(0.86, 0.885, 0.91)).mul(lens).add(studio(reflect(v.negate(), n)).mul(shine).mul(0.6));
+      result.assign(mix(result, seen, water));
+    });
+    return result;
   }
 }

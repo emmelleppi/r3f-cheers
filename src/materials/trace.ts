@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, abs, clamp, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, exp, float, floor, fract, hash, int, ivec3, max,
-  min, mix, modelWorldMatrix, mx_worley_noise_float, modelWorldMatrixInverse, normalLocal, pow, positionLocal, reflect, refract, smoothstep, sqrt,
+  Break, Discard, Fn, If, Loop, abs, clamp, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, exp, float, floor, fract, hash, int, ivec3, max,
+  min, mix, modelWorldMatrix, modelWorldMatrixInverse, normalLocal, pow, positionLocal, reflect, refract, smoothstep, sqrt,
   uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { bodyNormal, cavityNormal, glassDistances } from '../bottle/shape';
 import { cellIndex, toGrid } from '../fluid/grid';
+import { cells } from './cells';
+import type { Label } from '../bottle/label';
 import type { Lace } from '../effects/lace';
 import type { LiquidSurface } from '../fluid/surface';
 import { studio } from '../scene/studio';
@@ -25,10 +27,10 @@ export const schlick = (cosine: Float, f0: Float | number): Float => {
 };
 
 /** Light absorbed per cm, so that `depth` cm of the material have the given colour. */
-export function setAbsorption(target: THREE.Vector3, color: string, depth: number): void {
+export function absorption(color: string, depth: number): THREE.Vector3 {
   const { r, g, b } = new THREE.Color(color);
-  target.set(r, g, b).clampScalar(0.004, 0.999);
-  target.set(-Math.log(target.x), -Math.log(target.y), -Math.log(target.z)).divideScalar(depth);
+  const amount = (channel: number) => -Math.log(THREE.MathUtils.clamp(channel, 0.004, 0.999)) / depth;
+  return new THREE.Vector3(amount(r), amount(g), amount(b));
 }
 
 export class BottleOptics {
@@ -43,6 +45,7 @@ export class BottleOptics {
     private readonly liquid: LiquidSurface,
     private readonly bubbles: THREE.StorageBufferNode<'vec4'>,
     private readonly lace: Lace,
+    readonly label: Label,
   ) {}
 
   /**
@@ -112,6 +115,11 @@ export class BottleOptics {
         const hit = p.add(d.mul(stride.mul(t))).toVar();
         If(dot(n, d).greaterThan(0), () => { n.assign(n.negate()); });
 
+        // Paper stops the light; from the inside one sees its glued side.
+        If(next.equal(OUTSIDE).and(this.label.covers(hit)), () => {
+          if (options.toWorld) color.addAssign(light.mul(this.label.back));
+          light.assign(vec3(0));
+        });
         if (options.toWorld) {
           const facesAir = next.equal(AIR).or(medium.equal(AIR)).and(inGlass.or(next.equal(GLASS)));
           If(facesAir, () => {
@@ -185,27 +193,34 @@ export class BottleOptics {
    * seconds and then pops. xyz: normal of the nearest one, w: 0 at its centre, 1 at its skin.
    */
   private readonly froth = Fn(([p]: [Vec3]) => {
-    const base = floor(p).toVar();
+    // Centres stay near the middle of their cells, so the eight nearest cells are enough.
+    const base = floor(p.sub(0.5)).toVar();
     const best = vec4(0, 1, 0, 2).toVar();
-    Loop(27, ({ i }) => {
-      const cell = base.add(vec3(float(i.mod(3)), float(i.div(3).mod(3)), float(i.div(9)))).sub(vec3(1, 1, 1)).toVar();
-      const seed = cell.x.add(97).add(cell.y.add(53).mul(131)).add(cell.z.add(61).mul(17389)).toUint().toVar();
-      const life = fract(this.time.mul(hash(seed.add(3)).mul(0.22).add(0.08)).add(hash(seed.add(4)))).toVar();
-      const radius = hash(seed.add(5)).mul(0.42).add(0.24).mul(smoothstep(0, 0.35, life).mul(0.5).add(0.5)).mul(smoothstep(1, 0.985, life));
-      const offset = p.sub(cell).sub(vec3(hash(seed), hash(seed.add(1)), hash(seed.add(2)))).toVar();
-      const d = offset.length().div(max(radius, 0.01)).toVar();
-      If(d.lessThan(best.w), () => { best.assign(vec4(offset.div(max(offset.length(), 1e-3)), d)); });
+    Loop(8, ({ i }) => {
+      const cell = base.add(vec3(float(i.bitAnd(1)), float(i.shiftRight(1).bitAnd(1)), float(i.shiftRight(2)))).toVar();
+      const seed = cell.x.add(97).add(cell.y.add(53).mul(131)).add(cell.z.add(61).mul(17389)).toUint();
+      const h = hash(seed).toVar();
+      const other = (k: number) => fract(h.mul(k));
+      const life = fract(this.time.mul(other(37).mul(0.22).add(0.08)).add(other(101))).toVar();
+      const size = other(211).mul(0.4).add(0.24);
+      const radius = size.mul(smoothstep(0, 0.35, life).mul(0.5).add(0.5)).mul(smoothstep(1, 0.985, life));
+      const offset = p.sub(cell).sub(vec3(other(5), other(17), other(67)).mul(0.6).add(0.2)).toVar();
+      const away = offset.length().toVar();
+      const d = away.div(max(radius, 0.01)).toVar();
+      If(d.lessThan(best.w), () => { best.assign(vec4(offset.div(max(away, 1e-3)), d)); });
     });
     return best;
   });
 
   private shadeFoam(p: Vec3, foam: Float, stride: Float, light: Vec3, color: Vec3, toWorld: (d: Vec3) => Vec3): void {
     If(foam.greaterThan(0.05), () => {
-      const bubble = this.froth(p.mul(4.6)).toVar();
-      const fine = mx_worley_noise_float(p.mul(15)).toVar();
+      const fine = cells(p.mul(15)).toVar();
+      const thick = smoothstep(0.05, 0.5, foam.add(fine.sub(0.4).mul(0.12))).toVar();
+      // Single bubbles only show in dense foam, which a ray does not cross for long.
+      const bubble = vec4(0, 1, 0, 2).toVar();
+      If(thick.greaterThan(0.3), () => { bubble.assign(this.froth(p.mul(4.6))); });
       const inside = smoothstep(1, 0.8, bubble.w).toVar();
       const skin = smoothstep(0.62, 0.95, bubble.w).mul(smoothstep(1.12, 0.98, bubble.w)).toVar();
-      const thick = smoothstep(0.05, 0.5, foam.add(fine.sub(0.4).mul(0.12))).toVar();
       // Bubbles are hollow, the froth between them is not.
       const density = thick.mul(inside.mul(0.75).oneMinus()).add(skin.mul(thick).mul(0.5));
       const cover = exp(density.mul(stride).mul(-30)).oneMinus().toVar();
@@ -223,6 +238,8 @@ export class BottleOptics {
   createMaterial(behind: (uv: THREE.Node<'vec2'>, ground: Vec3) => Vec3): THREE.NodeMaterial {
     const material = new THREE.NodeMaterial();
     material.fragmentNode = Fn(() => {
+      // Nothing to trace behind the label. The margin keeps its edge clean.
+      If(this.label.covers(positionLocal, -0.08), () => { Discard(); });
       const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz;
       const view = positionLocal.sub(eye).normalize().toVar();
       const n = normalLocal.normalize().toVar();

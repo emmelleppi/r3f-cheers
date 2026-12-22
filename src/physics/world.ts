@@ -9,8 +9,8 @@ const GLASS_MASS = 210;
 const GLASS_CENTER = 8.2;
 /** Seconds a fallen bottle lies still before it stands up again. */
 const PATIENCE = 1.4;
-/** The lettering faces the camera, turned a little to the side. */
-const UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.25, 0));
+/** The label faces the camera, turned a little to the side. */
+const UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.1, 0));
 
 /** How the bottle moves, in its own frame of reference. This is what the liquid feels. */
 export interface FrameMotion {
@@ -81,7 +81,7 @@ export class PhysicsWorld {
       this.left, this.right,
     ];
     this.body.position.set(0, 1.2, 0);
-    this.body.rotation.setFromEuler(new THREE.Euler(0, 0.25, 0.06));
+    this.body.rotation.setFromEuler(new THREE.Euler(0, 0.1, 0.06));
     this.setLiquid(320, new THREE.Vector3(0, 6.3, 0));
     this.previousPosition.copy(this.body.position);
     this.previousRotation.copy(this.body.rotation);
