@@ -39,36 +39,82 @@
     <link rel="preload" href="/bottle.glb" as="fetch" crossorigin />
     <link rel="preload" href="/bg.jpg" as="image" crossorigin />
 
-    <!-- Inlined so it shows before anything else has loaded. -->
+    <!-- Inlined so it shows before anything else has loaded. The bottle has the outline of the real
+         one (assets/bottle/profile.ts), at the same place and size: one turns into the other. -->
     <style>
-      #preloader { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 18px;
-        background: #f4f2ee; color: #7a6a4f; font: 500 14px/1 system-ui, sans-serif; transition: opacity 0.6s, visibility 0.6s; }
+      #preloader {
+        --glass: #bfe3cc; --liquid: #eba32c; --deep: #d98a17; --foam: #fff3d6; --cap: #e0aa25; --head: 1.5;
+        position: fixed; inset: 0; z-index: 50; container-type: size; overflow: hidden; background: #f4f2ee; transition: opacity 0.7s 0.1s, visibility 0.8s; }
+      #preloader[data-drink='cola'] { --glass: #d5e8dc; --liquid: #54210f; --deep: #3d150a; --foam: #dfbd90; --cap: #cf3226; --head: 1; }
+      #preloader[data-drink='water'] { --glass: #d3e9f0; --liquid: #a5d8ea; --deep: #86c6de; --foam: #eefafd; --cap: #3f86c4; --head: 0.15; }
+      #preloader[data-drink='wine'] { --glass: #b5cd97; --liquid: #74102a; --deep: #580a1f; --foam: #8f2340; --cap: #5a1022; --head: 0.15; }
       #preloader[data-state='ready'] { opacity: 0; visibility: hidden; pointer-events: none; }
-      #preloader svg { width: 64px; height: auto; overflow: visible; }
-      #preloader .beer { transform: translateY(calc(150px * (1 - var(--progress, 0)))); transition: transform 0.4s ease-out; }
-      @media (prefers-reduced-motion: reduce) { #preloader .beer { transition: none; } }
+      /* 1 --cm is one centimetre of the scene, seen by its camera. */
+      .pour { --cm: min(3.16cqh, 5.58cqw); position: absolute; left: 50%; top: calc(50% - 9.35 * var(--cm)); width: calc(6.2 * var(--cm)); height: calc(20.9 * var(--cm)); translate: -50% 0; transform-origin: 50% 100%; animation: arrive 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+      .pour__shadow { position: absolute; left: -6%; right: -30%; bottom: calc(-0.35 * var(--cm)); height: calc(1 * var(--cm)); border-radius: 50%; background: #2b2a3018; }
+      .pour__bottle { position: absolute; inset: 0; background: var(--glass); -webkit-mask: var(--shape) 0 0 / 100% 100% no-repeat; mask: var(--shape) 0 0 / 100% 100% no-repeat;
+        --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 209'%3E%3Cpath d='M55.6 209.1L58.4 208.2L60.4 205.8L61.3 202.7L61.5 199.5L61.6 196.4L61.4 193.5L60.6 190.6L60.6 187.7L60.6 184.7L60.6 181.9L60.6 178.7L60.6 175.6L60.6 172.3L60.6 169.5L60.6 166.6L60.6 163.7L60.6 160.9L60.6 157.6L60.6 154.5L60.6 151.4L60.6 148.1L60.6 145.2L60.6 142.4L60.6 139.5L60.6 136.7L60.6 133.5L60.6 130.4L60.6 127.2L60.6 124.2L60.6 121.3L60.7 118.5L61.6 115.8L61.6 112.6L61.4 109.7L61.2 106.4L60.9 103.5L60.4 100.7L59.9 97.8L59.3 94.9L58.6 92.1L57.7 89.3L56.8 86.6L55.9 83.8L54.9 81.1L53.8 78.3L52.6 75.6L51.5 72.9L50.5 70.1L49.6 67.3L48.7 64.4L48 61.5L47.3 58.6L46.8 55.8L46.3 52.9L45.9 49.9L45.5 47L45.2 44.1L44.9 41.2L44.7 38.3L44.5 35.4L44.4 32.5L44.2 29.4L44.1 26.2L44 23.4L44 20.5L44.2 17.5L46.2 15.1L46.3 12.1L44.8 9.5L44.2 6.6L45.2 4L44.6 1L43.9 0.4L43.4 0.2L43 0L19 0L18.6 0.2L18.1 0.4L17.4 1L16.8 4L17.8 6.6L17.2 9.5L15.7 12.1L15.8 15.1L17.8 17.5L18 20.5L18 23.4L17.9 26.2L17.8 29.4L17.6 32.5L17.5 35.4L17.3 38.3L17.1 41.2L16.8 44.1L16.5 47L16.1 49.9L15.7 52.9L15.2 55.8L14.7 58.6L14 61.5L13.3 64.4L12.4 67.3L11.5 70.1L10.5 72.9L9.4 75.6L8.2 78.3L7.1 81.1L6.1 83.8L5.2 86.6L4.3 89.3L3.4 92.1L2.7 94.9L2.1 97.8L1.6 100.7L1.1 103.5L0.8 106.4L0.6 109.7L0.4 112.6L0.4 115.8L1.3 118.5L1.4 121.3L1.4 124.2L1.4 127.2L1.4 130.4L1.4 133.5L1.4 136.7L1.4 139.5L1.4 142.4L1.4 145.2L1.4 148.1L1.4 151.4L1.4 154.5L1.4 157.6L1.4 160.9L1.4 163.7L1.4 166.6L1.4 169.5L1.4 172.3L1.4 175.6L1.4 178.7L1.4 181.9L1.4 184.7L1.4 187.7L1.4 190.6L0.6 193.5L0.4 196.4L0.5 199.5L0.7 202.7L1.6 205.8L3.6 208.2L6.4 209.1Z'/%3E%3C/svg%3E"); }
+      .pour__fill { position: absolute; inset: 0; translate: 0 calc((20.9 - 11.9 * var(--progress, 0)) * var(--cm)); transition: translate 0.5s cubic-bezier(0.3, 0, 0.3, 1); }
+      .pour__foam, .pour__liquid { position: absolute; left: 0; width: 200%; height: 100%; will-change: transform; }
+      .pour__foam { top: calc(-1 * var(--head) * var(--cm)); background: var(--foam); --wave: calc(3.1 * var(--cm)); animation: drift 2.6s linear infinite reverse; }
+      .pour__liquid { top: 0; background: linear-gradient(var(--liquid), var(--deep) 75%); --wave: calc(6.2 * var(--cm)); animation: drift 1.7s linear infinite; }
+      .pour__foam, .pour__liquid { --crest: calc(0.5 * var(--cm)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 10' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 5Q10 -2 20 5T40 5V10H0Z'/%3E%3C/svg%3E") 0 0 / var(--wave) var(--crest) repeat-x, linear-gradient(#000 0 0) 0 calc(var(--crest) - 1px) / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 10' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 5Q10 -2 20 5T40 5V10H0Z'/%3E%3C/svg%3E") 0 0 / var(--wave) var(--crest) repeat-x, linear-gradient(#000 0 0) 0 calc(var(--crest) - 1px) / 100% 100% no-repeat; }
+      .pour__bubble { position: absolute; bottom: 42%; width: calc(0.3 * var(--cm)); aspect-ratio: 1; border-radius: 50%; background: #ffffff80; will-change: transform; animation: rise 1.6s linear infinite; }
+      #preloader[data-drink='wine'] .pour__bubble { display: none; }
+      .pour__shine { position: absolute; left: 17%; top: 0; bottom: 5%; width: 8%; background: #ffffff59; }
+      .pour__cap { position: absolute; left: 50%; top: calc(-0.28 * var(--cm)); width: calc(3.5 * var(--cm)); height: calc(1.3 * var(--cm)); translate: -50% 0; background: linear-gradient(90deg, #0000 22%, #ffffff66 22% 32%, #0000 32%) var(--cap); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 26'%3E%3Cpath d='M12 0H58Q65 0 66 9L70 21Q67.5 27 65 22T60 21Q57.5 27 55 22T50 21Q47.5 27 45 22T40 21Q37.5 27 35 22T30 21Q27.5 27 25 22T20 21Q17.5 27 15 22T10 21Q7.5 27 5 22T0 21L4 9Q5 0 12 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 26'%3E%3Cpath d='M12 0H58Q65 0 66 9L70 21Q67.5 27 65 22T60 21Q57.5 27 55 22T50 21Q47.5 27 45 22T40 21Q37.5 27 35 22T30 21Q27.5 27 25 22T20 21Q17.5 27 15 22T10 21Q7.5 27 5 22T0 21L4 9Q5 0 12 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+      @property --count { syntax: '<integer>'; inherits: true; initial-value: 0; }
+      .pour__label { --count: calc(100 * var(--progress, 0)); transition: --count 0.5s ease-out; position: absolute; left: 50%; bottom: calc(3 * var(--cm)); width: calc(4.7 * var(--cm)); aspect-ratio: 1; translate: -50% 0; display: grid; place-content: center; border-radius: 50%; background: #1d4a38; box-shadow: inset 0 0 0 calc(0.12 * var(--cm)) #1d4a38, inset 0 0 0 calc(0.19 * var(--cm)) #ffb52e; color: #fff1d0; font: 800 calc(1.55 * var(--cm)) / 1 ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+      #preloader[data-drink='cola'] .pour__label { border-radius: 14%; background: #e8432e; box-shadow: inset 0 0 0 calc(0.12 * var(--cm)) #e8432e, inset 0 0 0 calc(0.18 * var(--cm)) #fff0d6; }
+      #preloader[data-drink='water'] .pour__label { border-radius: 50% 50% 10% 10%; background: #f4fbfd; box-shadow: inset 0 0 0 calc(0.12 * var(--cm)) #f4fbfd, inset 0 0 0 calc(0.18 * var(--cm)) #1c4a86; color: #1c4a86; }
+      #preloader[data-drink='wine'] .pour__label { width: calc(4 * var(--cm)); aspect-ratio: 0.72; bottom: calc(2.7 * var(--cm)); border-radius: 3%; background: #2a1840; box-shadow: inset 0 0 0 calc(0.12 * var(--cm)) #2a1840, inset 0 0 0 calc(0.18 * var(--cm)) #ffeccb; color: #ffeccb; }
+      .blob { position: absolute; width: var(--d); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; animation: pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+      @keyframes pop { from { transform: scale(0); } }
+      .pour__label::after { counter-reset: count var(--count); content: counter(count); }
+      @keyframes arrive { from { transform: translateY(6%) scale(0.92, 0.88); opacity: 0; } }
+      @keyframes drift { to { transform: translateX(-50%); } }
+      @keyframes rise { from { transform: translateY(calc(6 * var(--cm))) scale(0.5); } to { transform: translateY(0); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .pour, .pour *, .blob { animation: none !important; } .pour__bubble { display: none; } }
     </style>
   </head>
   <body>
     <canvas id="app-canvas" aria-hidden="true" tabindex="-1"></canvas>
 
-    <div id="preloader" data-state="loading" role="status" aria-live="polite">
-      <svg viewBox="0 0 64 210" aria-hidden="true">
-        <defs>
-          <clipPath id="shape">
-            <path d="M21 10h22v30c0 24 19 30 19 62v92a12 12 0 0 1-12 12H14a12 12 0 0 1-12-12v-92c0-32 19-38 19-62z" />
-          </clipPath>
-        </defs>
-        <g clip-path="url(#shape)">
-          <rect width="64" height="210" fill="#cfe6d6" />
-          <g class="beer">
-            <rect y="84" width="64" height="130" fill="#e39a2d" />
-            <rect y="76" width="64" height="12" fill="#fff6df" />
-          </g>
-        </g>
-        <rect x="18" y="0" width="28" height="12" rx="3" fill="#d9a520" />
-      </svg>
-      Chilling the bottle…
+    <div id="preloader" data-state="loading" role="status">
+      <script>
+        // Same bottle as the scene that is about to appear.
+        document.getElementById('preloader').dataset.drink = new URLSearchParams(location.search).get('drink') || 'beer';
+      </script>
+      <i class="blob" style="left: 12%; top: 14%; --d: 34cqmin; background: #bfe3cf; animation-delay: 0.05s"></i>
+      <i class="blob" style="left: 86%; top: 20%; --d: 46cqmin; background: #bdd3f3; animation-delay: 0.12s"></i>
+      <i class="blob" style="left: 80%; top: 52%; --d: 13cqmin; background: #f6c9c1; animation-delay: 0.2s"></i>
+      <i class="blob" style="left: 10%; top: 60%; --d: 22cqmin; background: #d9caef; animation-delay: 0.16s"></i>
+      <i class="blob" style="left: 93%; top: 80%; --d: 30cqmin; background: #f8dcb0; animation-delay: 0.24s"></i>
+      <i class="blob" style="left: 24%; top: 88%; --d: 16cqmin; background: #bdd3f3; animation-delay: 0.28s"></i>
+      <i class="blob" style="left: 30%; top: 36%; --d: 7cqmin; background: #f6c9c1; animation-delay: 0.3s"></i>
+      <i class="blob" style="left: 66%; top: 8%; --d: 8cqmin; background: #f8dcb0; animation-delay: 0.32s"></i>
+      <i class="blob" style="left: 69%; top: 91%; --d: 6cqmin; background: #bfe3cf; animation-delay: 0.34s"></i>
+      <div class="pour" role="img" aria-label="Loading">
+        <div class="pour__shadow"></div>
+        <div class="pour__bottle">
+          <div class="pour__fill">
+            <div class="pour__foam"></div>
+            <div class="pour__liquid"></div>
+          </div>
+          <div class="pour__bubbles">
+            <i class="pour__bubble" style="left: 14%; animation-delay: -0.2s; animation-duration: 1.7s"></i>
+            <i class="pour__bubble" style="left: 27%; animation-delay: -1.1s; animation-duration: 1.4s"></i>
+            <i class="pour__bubble" style="left: 39%; animation-delay: -0.6s; animation-duration: 2s"></i>
+            <i class="pour__bubble" style="left: 52%; animation-delay: -1.5s; animation-duration: 1.5s"></i>
+            <i class="pour__bubble" style="left: 66%; animation-delay: -0.4s; animation-duration: 1.8s"></i>
+            <i class="pour__bubble" style="left: 78%; animation-delay: -1s; animation-duration: 1.3s"></i>
+            <i class="pour__bubble" style="left: 88%; animation-delay: -0.1s; animation-duration: 2.1s"></i>
+          </div>
+          <div class="pour__shine"></div>
+        </div>
+        <div class="pour__cap"></div>
+        <div class="pour__label"></div>
+      </div>
     </div>
 
     <noscript>

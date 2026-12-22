@@ -24,6 +24,10 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 - Niente Rapier: pesava 1 MB per un solo corpo contro sei piani. Il corpo rigido è in `physics/body.ts`.
 - Etichette in inglese, una serie con un animale per bevanda: Honey Bear (lager), Toucan (lime cola), Little Whale (acqua),
   Night Fox (vino). Ognuna ha la sua forma. Pochi testi e grandi: sul telefono l'etichetta è larga circa 90 px.
+- Vino: opaco, lo sfondo non deve passare, e niente condensa (un rosso non si serve freddo). `body` in `sceneConfig.ts` è il colore
+  proprio del liquido, per quelli densi o torbidi: somma luce a ogni passo, quasi gratis.
+- Caricamento: tutto in `index.html`, senza JavaScript. Sagoma da `profile.ts`, sovrapposta alla bottiglia 3D: se cambiano camera o
+  profilo va riallineata (`--cm`, `top`). Una nuova bevanda vuole i suoi colori anche lì.
 - Suoni sintetizzati, nessun file audio.
 - Sfondo colorato fisso allo schermo: mette in evidenza la rifrazione.
 

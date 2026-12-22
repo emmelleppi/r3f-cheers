@@ -6,6 +6,8 @@ export interface Drink {
   readonly liquidColor: string;
   /** Centimetres of liquid that give that colour. */
   readonly depth: number;
+  /** Colour of the liquid where it is too deep to see through. Black: perfectly clear. */
+  readonly body: string;
   readonly glassColor: string;
   readonly capColor: string;
   /** Dissolved gas, 1 = beer. */
@@ -63,6 +65,7 @@ export const DRINKS = {
     name: 'Beer',
     liquidColor: '#e08a12',
     depth: 5,
+    body: '#000000',
     glassColor: '#9fd8b4',
     capColor: '#d9a520',
     gas: 1,
@@ -85,6 +88,7 @@ export const DRINKS = {
     name: 'Cola',
     liquidColor: '#64210a',
     depth: 2.9,
+    body: '#000000',
     glassColor: '#cfe9da',
     capColor: '#c4281f',
     gas: 1.7,
@@ -107,6 +111,7 @@ export const DRINKS = {
     name: 'Sparkling water',
     liquidColor: '#e3f4f8',
     depth: 9,
+    body: '#000000',
     glassColor: '#c3e4ee',
     capColor: '#3f86c4',
     gas: 1.4,
@@ -127,8 +132,9 @@ export const DRINKS = {
   },
   wine: {
     name: 'Red wine',
-    liquidColor: '#b00a26',
-    depth: 2.6,
+    liquidColor: '#8a0a20',
+    depth: 0.9,
+    body: '#4a0716',
     glassColor: '#8fae6c',
     capColor: '#4a0d1a',
     gas: 0,
@@ -143,7 +149,7 @@ export const DRINKS = {
     lace: 0,
     foamThin: '#a8455b',
     foamThick: '#e6b3bd',
-    chill: 0.35,
+    chill: 0.06,
     drag: 0.65,
     label: 'fox',
   },

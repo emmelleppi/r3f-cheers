@@ -52,6 +52,7 @@ const COLD_BATCH = 30;
 
 const _color = new THREE.Color();
 const _absorption = new THREE.Vector3();
+const _glow = new THREE.Vector3();
 const _kick = new THREE.Vector3();
 const _twist = new THREE.Vector3();
 
@@ -521,6 +522,10 @@ export class BottleScene implements SceneController {
     this.cap.paint.value.lerp(_color.set(state.capColor), amount);
     optics.glassAbsorption.value.lerp(absorption(state.glassColor, 0.9, _absorption), amount);
     optics.liquidAbsorption.value.lerp(absorption(state.liquidColor, drink.depth, _absorption), amount);
+    // Seen through any depth, what comes back adds up to `body`.
+    _color.set(drink.body);
+    _glow.set(_color.r, _color.g, _color.b).multiply(_absorption);
+    optics.liquidGlow.value.lerp(_glow, amount);
     optics.foamThin.value.lerp(_color.set(drink.foamThin), amount);
     optics.foamThick.value.lerp(_color.set(drink.foamThick), amount);
 

@@ -68,6 +68,8 @@ export function absorption(color: string, depth: number, target: THREE.Vector3):
 export class BottleOptics {
   readonly glassAbsorption = uniform(new THREE.Vector3());
   readonly liquidAbsorption = uniform(new THREE.Vector3());
+  /** Light the liquid gives back per cm, for the ones too dense or cloudy to see through. */
+  readonly liquidGlow = uniform(new THREE.Vector3());
   /** Colour of the foam where it is thin and wet, and where it is thick. */
   readonly foamThin = uniform(new THREE.Color());
   readonly foamThick = uniform(new THREE.Color());
@@ -127,6 +129,7 @@ export class BottleOptics {
       If(inGlass, () => {
         light.mulAssign(exp(this.glassAbsorption.mul(stride.negate())));
       }).ElseIf(medium.equal(LIQUID), () => {
+        color.addAssign(light.mul(this.liquidGlow).mul(stride));
         light.mulAssign(exp(this.liquidAbsorption.mul(stride.negate())));
         if (options.toWorld) this.shadeFoam(q, nextContent.y, stride, light, color, options.toWorld);
       });
