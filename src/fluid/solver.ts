@@ -56,6 +56,8 @@ export class FluidSolver {
   readonly drag = uniform(0.7);
   private readonly tick = uniform(0);
   readonly foamAmount = uniform(1);
+  /** How quickly foam collapses, 1 = beer. */
+  readonly foamDecay = uniform(1);
   /** 0..1, how much gas shaking has freed. */
   readonly fizz = uniform(0);
 
@@ -114,9 +116,10 @@ export class FluidSolver {
   iterations: number;
 
   setMotion(motion: FrameMotion): void {
-    this.gravity.value.copy(motion.gravity);
-    this.spin.value.copy(motion.angularVelocity);
-    this.spinRate.value.copy(motion.angularAcceleration);
+    // Beyond this the pressure solve cannot keep up and the liquid would lose volume.
+    this.gravity.value.copy(motion.gravity).clampLength(0, 2200);
+    this.spin.value.copy(motion.angularVelocity).clampLength(0, 16);
+    this.spinRate.value.copy(motion.angularAcceleration).clampLength(0, 350);
   }
 
   step(): void {
@@ -168,7 +171,7 @@ export class FluidSolver {
         .sub(cross(this.spin, cross(this.spin, p)))
         .sub(cross(this.spin, v).mul(2));
       // Foam is lighter than the liquid around it and rises.
-      const lift = this.gravity.mul(foam.mul(foam).mul(-0.55));
+      const lift = this.gravity.mul(foam.mul(foam.mul(0.35).add(0.3)).negate());
       v.addAssign(force.add(lift).mul(this.dt));
 
       const grid = toGrid(p).toVar();
@@ -183,7 +186,7 @@ export class FluidSolver {
       });
 
       // Foamy liquid takes more room, so the level rises as the head builds up.
-      const volume = foam.mul(1.1).add(1);
+      const volume = foam.mul(1.5).add(1);
       this.corners(grid, vec3(0.5), (index, weight) => {
         const slot = index.mul(SLOTS).add(6);
         const share = weight.mul(volume);
@@ -284,7 +287,7 @@ export class FluidSolver {
 
       // Particles drift together or apart over time. Asking for a little extra outflow
       // where they are crowded, and inflow where they are sparse, keeps the volume right.
-      const crowded = clamp(cell.z.sub(1.02), 0, 2.5);
+      const crowded = clamp(cell.z.sub(1.02), 0, 6);
       const sparse = clamp(cell.z.sub(0.97), -0.25, 0).mul(smoothstep(0.7, 0.85, emptiest));
       const correction = crowded.add(sparse).mul(H * 0.12).div(this.dt).mul(open.w).toVar();
       this.cells.element(i).z.assign(shear);
@@ -519,10 +522,12 @@ export class FluidSolver {
 
       const fill = float(0).toVar();
       const agitation = float(0).toVar();
+      const froth = float(0).toVar();
       this.corners(grid, vec3(0.5), (index, weight) => {
         const cell = this.cells.element(index).toVar();
         fill.addAssign(cell.x.mul(weight));
         agitation.addAssign(cell.z.mul(weight));
+        froth.addAssign(cell.y.mul(weight));
       });
 
       const v = vec3(0).toVar();
@@ -577,12 +582,15 @@ export class FluidSolver {
 
       // Foam: whipped up where the surface breaks, released by bubbles, slowly draining.
       const surface = smoothstep(1.02, 0.7, fill);
-      const whipped = smoothstep(18, 90, agitation).mul(surface.add(this.fizz.mul(0.5))).mul(4.5);
+      const whipped = smoothstep(18, 90, agitation).mul(surface.add(this.fizz.mul(0.22))).mul(5.5);
       const cell = ivec3(floor(grid));
       const burst = float(atomicLoad(this.foamSource.element(cellIndex(cell.x, cell.y, cell.z)))).div(FIXED);
-      const gain = whipped.add(burst.mul(20)).mul(this.foamAmount);
+      const gain = whipped.add(burst.mul(40)).mul(this.foamAmount);
       foam.addAssign(gain.mul(foam.oneMinus()).mul(this.dt));
-      const decay = mix(float(0.3), float(0.1), smoothstep(0.15, 0.5, foam));
+      // The liquid drains out of dense foam, which keeps it together as a head.
+      const drained = froth.sub(0.22).mul(foam).mul(foam.oneMinus()).mul(1.9);
+      foam.addAssign(drained.mul(this.dt).mul(this.foamAmount.min(1)));
+      const decay = mix(float(0.22), float(0.035), smoothstep(0.12, 0.5, foam)).add(surface.mul(0.12)).mul(this.foamDecay);
       foam.mulAssign(float(1).sub(decay.mul(this.dt)));
 
       this.positions.element(instanceIndex).assign(vec4(p, clamp(foam, 0, 1)));

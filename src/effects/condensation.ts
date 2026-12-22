@@ -42,7 +42,15 @@ export class Condensation {
   /** Volume collected from absorbed drops, fixed point. */
   private readonly gains = instancedArray(DROPS, 'int').toAtomic();
   private readonly cover = instancedArray(WIDTH * ROWS, 'int').toAtomic();
-  private readonly mist = instancedArray(WIDTH * ROWS, 'float');
+  /** x: mist, y: how recently a finger has dried the glass here. */
+  private readonly mist = instancedArray(WIDTH * ROWS, 'vec2');
+  /** Angle and height where the finger is, and where it was. */
+  private readonly finger = uniform(new THREE.Vector4());
+  /** Size of the fingertip in cm, 0 when nothing touches the glass. */
+  private readonly fingertip = uniform(0);
+  /** Where the finger has been since the last frame, and where its stroke comes from. */
+  private stroke: { from: THREE.Vector2; to: THREE.Vector2 } | null = null;
+  private lastTouch: THREE.Vector2 | null = null;
   private readonly radii;
   private readonly map: THREE.StorageTexture;
   private readonly passes: THREE.ComputeNode[];
@@ -76,6 +84,15 @@ export class Condensation {
     const r = radius.sub(0.4);
     const wet = this.surface.sample(vec3(sin(angle).mul(r), y, cos(angle).mul(r))).x;
     return mix(float(0.4), float(1), smoothstep(0.2, 0.6, wet)).mul(this.amount);
+  }
+
+  /** Distance in cm from the last stroke of the finger, along the glass. */
+  private toFinger(angle: Float, y: Float, radius: Float): Float {
+    const flat = (a: Float, h: Float) => vec2(fract(angle.sub(a).div(TAU).add(1.5)).sub(0.5).mul(TAU).mul(radius), y.sub(h));
+    const p = flat(this.finger.z, this.finger.w).toVar();
+    const stroke = p.sub(flat(this.finger.x, this.finger.y)).toVar();
+    const along = clamp(dot(p, stroke).div(max(dot(stroke, stroke), 1e-6)), 0, 1);
+    return p.sub(stroke.mul(along)).length();
   }
 
   private splat(): THREE.ComputeNode {
@@ -129,7 +146,7 @@ export class Condensation {
           const angle = hash(seed.add(2)).mul(TAU).toVar();
           const r = this.radius(y).toVar();
           const spot = this.texel(int(angle.div(TAU).mul(WIDTH)), int(y.div(HEIGHT).mul(ROWS)));
-          const likely = this.mist.element(spot).mul(this.cold(angle, y, r)).mul(r.div(3.05));
+          const likely = this.mist.element(spot).x.mul(this.cold(angle, y, r)).mul(r.div(3.05));
           If(hash(seed.add(3)).lessThan(likely), () => {
             this.drops.element(me).assign(vec4(angle, y, 0.012, 0));
           });
@@ -140,6 +157,11 @@ export class Condensation {
       const radius = this.radius(drop.y).toVar();
       const slope = this.radius(drop.y.add(0.1)).sub(this.radius(drop.y.sub(0.1))).div(0.2).toVar();
       const r = pow(drop.z.pow(3).add(gain), 1 / 3).toVar();
+
+      If(this.toFinger(drop.x, drop.y, radius).lessThan(this.fingertip.mul(0.95).add(r.mul(0.5))).and(this.fingertip.greaterThan(0)), () => {
+        this.drops.element(me).assign(vec4(0));
+        Return();
+      });
 
       // Overlapping a larger drop? Then this one becomes part of it.
       const host = int(-1).toVar();
@@ -199,20 +221,47 @@ export class Condensation {
       const y = int(instanceIndex).div(WIDTH).toVar();
       const top = atomicExchange(this.cover.element(instanceIndex), int(0)).toVar();
       const height = float(top.shiftRight(ID_BITS)).div(HEIGHT_SCALE).toVar();
-      const mist = this.mist.element(instanceIndex);
+      const film = this.mist.element(instanceIndex).toVar();
+      const mist = film.x.toVar();
+      const rubbed = film.y.toVar();
       const angle = float(x).add(0.5).div(WIDTH).mul(TAU).toVar();
       const h = float(y).add(0.5).div(ROWS).mul(HEIGHT).toVar();
-      const goal = this.cold(angle, h, this.radius(h));
+      const radius = this.radius(h).toVar();
+      If(this.fingertip.greaterThan(0), () => {
+        const d = this.toFinger(angle, h, radius).div(this.fingertip);
+        rubbed.assign(max(rubbed, smoothstep(1.05, 0.8, d)));
+      });
+      rubbed.mulAssign(this.dt.mul(0.02).oneMinus());
+      const goal = this.cold(angle, h, radius).mul(smoothstep(0.55, 0.95, rubbed).oneMinus()).toVar();
+      mist.assign(min(mist, smoothstep(0.9, 1, rubbed).oneMinus()));
       mist.addAssign(goal.sub(mist).mul(this.dt).mul(0.16));
       If(top.greaterThan(0), () => {
         const speed = this.drops.element(top.bitAnd((1 << ID_BITS) - 1)).w;
         mist.mulAssign(smoothstep(0.05, 0.6, speed).mul(0.6).oneMinus());
       });
+      this.mist.element(instanceIndex).assign(vec2(mist, rubbed));
       textureStore(this.map, uvec2(x.toUint(), y.toUint()), vec4(height, mist, 0, 1)).toWriteOnly();
     })().compute(WIDTH * ROWS) as THREE.ComputeNode;
   }
 
+  /** A finger touches the outside of the glass at a point in the bottle's frame. */
+  touch(point: THREE.Vector3): void {
+    const to = new THREE.Vector2(Math.atan2(point.x, point.z), point.y);
+    this.stroke = { from: this.stroke?.from ?? this.lastTouch ?? to, to };
+    this.lastTouch = to;
+  }
+
+  lift(): void {
+    this.lastTouch = null;
+  }
+
   update(delta: number): void {
+    this.fingertip.value = this.stroke ? 0.42 : 0;
+    if (this.stroke) {
+      const { from, to } = this.stroke;
+      this.finger.value.set(from.x, from.y, to.x, to.y);
+      this.stroke = null;
+    }
     this.dt.value = Math.min(delta, 1 / 30);
     this.time.value += this.dt.value;
     this.renderer.compute(this.passes);

@@ -44,7 +44,7 @@ export function createGlassMaterial(inside: THREE.Texture, water: Condensation):
     // Mist also scatters the light of the room.
     const facing = max(dot(flat, vec3(-0.35, 0.65, 0.67)), 0);
     const scatter = vec3(0.8, 0.86, 0.9).mul(facing.mul(0.6).add(0.45));
-    seen.assign(mix(seen, scatter, fog.mul(grain.mul(0.16).add(0.1))));
+    seen.assign(mix(seen, scatter, fog.mul(grain.mul(0.16).add(0.13))));
 
     // A drop focuses the light that enters on one side onto the other.
     const side = dot(lean, toLight).toVar();

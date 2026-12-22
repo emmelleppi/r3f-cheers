@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import {
-  Break, Fn, If, Loop, abs, clamp, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, exp, float, floor, int, ivec3, max,
+  Break, Fn, If, Loop, abs, clamp, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, exp, float, floor, fract, hash, int, ivec3, max,
   min, mix, modelWorldMatrix, mx_worley_noise_float, modelWorldMatrixInverse, normalLocal, pow, positionLocal, reflect, refract, smoothstep, sqrt,
   uniform, vec2, vec3, vec4,
 } from 'three/tsl';
 import { bodyNormal, cavityNormal, glassDistances } from '../bottle/shape';
 import { cellIndex, toGrid } from '../fluid/grid';
+import type { Lace } from '../effects/lace';
 import type { LiquidSurface } from '../fluid/surface';
 import { studio } from '../scene/studio';
 
@@ -33,10 +34,15 @@ export function setAbsorption(target: THREE.Vector3, color: string, depth: numbe
 export class BottleOptics {
   readonly glassAbsorption = uniform(new THREE.Vector3());
   readonly liquidAbsorption = uniform(new THREE.Vector3());
+  /** Colour of the foam where it is thin and wet, and where it is thick. */
+  readonly foamThin = uniform(new THREE.Color());
+  readonly foamThick = uniform(new THREE.Color());
+  readonly time = uniform(0);
 
   constructor(
     private readonly liquid: LiquidSurface,
     private readonly bubbles: THREE.StorageBufferNode<'vec4'>,
+    private readonly lace: Lace,
   ) {}
 
   /**
@@ -82,7 +88,7 @@ export class BottleOptics {
         light.mulAssign(exp(this.glassAbsorption.mul(stride.negate())));
       }).ElseIf(medium.equal(LIQUID), () => {
         light.mulAssign(exp(this.liquidAbsorption.mul(stride.negate())));
-        if (options.toWorld) this.shadeFoam(q, nextContent.y, stride, light, color);
+        if (options.toWorld) this.shadeFoam(q, nextContent.y, stride, light, color, options.toWorld);
       });
 
       If(next.equal(medium), () => {
@@ -105,6 +111,15 @@ export class BottleOptics {
         });
         const hit = p.add(d.mul(stride.mul(t))).toVar();
         If(dot(n, d).greaterThan(0), () => { n.assign(n.negate()); });
+
+        if (options.toWorld) {
+          const facesAir = next.equal(AIR).or(medium.equal(AIR)).and(inGlass.or(next.equal(GLASS)));
+          If(facesAir, () => {
+            const cover = this.lace.cover(hit).toVar();
+            color.addAssign(light.mul(cover).mul(mix(this.foamThin, this.foamThick, 0.75)).mul(0.9));
+            light.mulAssign(cover.oneMinus());
+          });
+        }
 
         const index = (m: THREE.Node<'int'>) =>
           m.equal(GLASS).select(float(IOR.glass), m.equal(LIQUID).select(float(IOR.liquid), float(IOR.air)));
@@ -165,16 +180,41 @@ export class BottleOptics {
     });
   }
 
-  private shadeFoam(p: Vec3, foam: Float, stride: Float, light: Vec3, color: Vec3): void {
-    If(foam.greaterThan(0.06), () => {
-      // Cells of the froth: thin bright films around darker bubbles.
-      const cell = mx_worley_noise_float(p.mul(8)).toVar();
-      const fine = mx_worley_noise_float(p.mul(19)).toVar();
-      const density = smoothstep(0.06, 0.55, foam.add(cell.sub(0.45).mul(0.16)));
-      const cover = exp(density.mul(stride).mul(-26)).oneMinus().toVar();
-      const shade = mix(float(0.78), float(1.04), smoothstep(0.1, 0.7, cell)).mul(fine.mul(0.16).add(0.9));
-      const tint = mix(vec3(0.86, 0.66, 0.36), vec3(0.97, 0.92, 0.82), density);
-      color.addAssign(light.mul(cover).mul(tint).mul(shade));
+  /**
+   * Bubbles at the top of the foam, big enough to be seen one by one. Each grows for a few
+   * seconds and then pops. xyz: normal of the nearest one, w: 0 at its centre, 1 at its skin.
+   */
+  private readonly froth = Fn(([p]: [Vec3]) => {
+    const base = floor(p).toVar();
+    const best = vec4(0, 1, 0, 2).toVar();
+    Loop(27, ({ i }) => {
+      const cell = base.add(vec3(float(i.mod(3)), float(i.div(3).mod(3)), float(i.div(9)))).sub(vec3(1, 1, 1)).toVar();
+      const seed = cell.x.add(97).add(cell.y.add(53).mul(131)).add(cell.z.add(61).mul(17389)).toUint().toVar();
+      const life = fract(this.time.mul(hash(seed.add(3)).mul(0.22).add(0.08)).add(hash(seed.add(4)))).toVar();
+      const radius = hash(seed.add(5)).mul(0.42).add(0.24).mul(smoothstep(0, 0.35, life).mul(0.5).add(0.5)).mul(smoothstep(1, 0.985, life));
+      const offset = p.sub(cell).sub(vec3(hash(seed), hash(seed.add(1)), hash(seed.add(2)))).toVar();
+      const d = offset.length().div(max(radius, 0.01)).toVar();
+      If(d.lessThan(best.w), () => { best.assign(vec4(offset.div(max(offset.length(), 1e-3)), d)); });
+    });
+    return best;
+  });
+
+  private shadeFoam(p: Vec3, foam: Float, stride: Float, light: Vec3, color: Vec3, toWorld: (d: Vec3) => Vec3): void {
+    If(foam.greaterThan(0.05), () => {
+      const bubble = this.froth(p.mul(4.6)).toVar();
+      const fine = mx_worley_noise_float(p.mul(15)).toVar();
+      const inside = smoothstep(1, 0.8, bubble.w).toVar();
+      const skin = smoothstep(0.62, 0.95, bubble.w).mul(smoothstep(1.12, 0.98, bubble.w)).toVar();
+      const thick = smoothstep(0.05, 0.5, foam.add(fine.sub(0.4).mul(0.12))).toVar();
+      // Bubbles are hollow, the froth between them is not.
+      const density = thick.mul(inside.mul(0.75).oneMinus()).add(skin.mul(thick).mul(0.5));
+      const cover = exp(density.mul(stride).mul(-30)).oneMinus().toVar();
+      const n = toWorld(bubble.xyz);
+      const lit = dot(n, vec3(-0.42, 0.84, 0.34)).mul(0.5).add(0.5);
+      const shade = mix(fine.mul(0.42).add(0.68), lit.mul(0.72).add(0.44), smoothstep(1.3, 0.9, bubble.w)).add(skin.mul(0.14));
+      color.addAssign(light.mul(cover).mul(mix(this.foamThin, this.foamThick, thick)).mul(shade));
+      const glint = pow(max(lit, 0), 40).mul(skin).mul(thick).mul(min(stride.mul(20), 1));
+      color.addAssign(light.mul(glint).mul(0.6));
       light.mulAssign(cover.oneMinus());
     });
   }

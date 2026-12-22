@@ -10,13 +10,15 @@ import { createPipeline } from './core/post';
 import { Bubbles } from './effects/bubbles';
 import { Caustics } from './effects/caustics';
 import { Condensation } from './effects/condensation';
+import { Lace } from './effects/lace';
+import { Puddle } from './effects/puddle';
 import { createParticleView } from './fluid/debug';
 import { LiquidProbe } from './fluid/probe';
 import { FluidSolver } from './fluid/solver';
 import { LiquidSurface } from './fluid/surface';
 import { createGlassMaterial } from './materials/glass';
 import { BottleOptics, setAbsorption } from './materials/trace';
-import { enableDragging } from './physics/drag';
+import { BottlePointer } from './physics/pointer';
 import { PhysicsWorld, STEP } from './physics/world';
 import { Backdrop } from './scene/backdrop';
 import { createFloor, type Behind } from './scene/floor';
@@ -48,6 +50,9 @@ export class App {
   readonly caustics: Caustics;
   readonly bubbles: Bubbles;
   readonly condensation: Condensation;
+  readonly lace: Lace;
+  readonly puddle: Puddle;
+  readonly pointer: BottlePointer;
   /** Frames can be stepped by hand in tests. */
   paused = false;
 
@@ -97,12 +102,16 @@ export class App {
     this.surface = new LiquidSurface(renderer, this.solver);
     this.bubbles = new Bubbles(renderer, this.solver, this.surface);
     this.condensation = new Condensation(renderer, this.solver, this.surface);
-    this.optics = new BottleOptics(this.surface, this.bubbles.grid);
+    this.lace = new Lace(renderer, this.surface);
+    this.puddle = new Puddle(renderer);
+    this.optics = new BottleOptics(this.surface, this.bubbles.grid, this.lace);
     this.caustics = new Caustics(renderer, this.optics);
 
     // Points above the floor belong to the wall, which the bottle does not darken.
-    const behind: Behind = (uv, ground) =>
-      this.backdrop.color(uv).mul(mix(this.caustics.sample(ground), vec3(1), smoothstep(0.05, 0.3, ground.y)));
+    const behind: Behind = (uv, ground) => {
+      const lit = mix(this.caustics.sample(ground), vec3(1), smoothstep(0.05, 0.3, ground.y));
+      return this.puddle.wet(this.backdrop.color(uv).mul(lit), ground);
+    };
     this.scene.add(createFloor(behind));
 
     const part = (name: string) => unpack((model.getObjectByName(name) as THREE.Mesh).geometry);
@@ -126,11 +135,13 @@ export class App {
 
     this.physics.onKnock = (speed, height) => {
       this.sound.knock(speed, height > 20);
+      const { x, z } = this.bottle.position;
+      if (speed > 25) this.puddle.throwDrops(x, z, Math.min(1, speed / 110) * params.condensation);
       if (speed > 45 && this.phone.active) navigator.vibrate?.(Math.min(30, speed / 5));
     };
     this.ready = new Promise((resolve) => { this.started = resolve; });
     this.warmUp();
-    enableDragging(renderer.domElement, this.camera, meshes, this.physics);
+    this.pointer = new BottlePointer(renderer.domElement, this.camera, meshes, this.physics, this.condensation);
   }
 
   /** Starts with a bottle that has already been out of the fridge for a while. */
@@ -178,6 +189,9 @@ export class App {
     this.surface.update();
     this.bubbles.update(delta);
     this.condensation.update(delta);
+    this.lace.update(delta);
+    this.puddle.update(this.bottle, delta);
+    this.optics.time.value += delta;
     void this.probe.update().then((ready) => {
       if (!ready) return;
       this.physics.setLiquid(this.probe.volume * 1.01, this.probe.center);
@@ -202,7 +216,10 @@ export class App {
   render(): void {
     this.cap.color.set(params.capColor);
     this.condensation.amount.value = params.condensation;
+    this.puddle.amount.value = Math.min(1, params.condensation * 1.5);
     this.bubbles.amount.value = params.bubbles;
+    this.optics.foamThin.value.set(0.86, 0.66, 0.36);
+    this.optics.foamThick.value.set(0.97, 0.92, 0.82);
     this.solver.foamAmount.value = params.foam;
     setAbsorption(this.optics.glassAbsorption.value, params.glassColor, 0.9);
     setAbsorption(this.optics.liquidAbsorption.value, params.liquidColor, 5);
