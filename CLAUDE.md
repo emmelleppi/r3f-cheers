@@ -9,7 +9,8 @@ Questo repo è pubblico: il motore può starci, quei documenti no.
 
 **Stato:** riscrittura completata, su `master`. L'ultima versione React/r3f/WebGL è il commit `8240bbb`.
 
-**Deploy:** Netlify pubblica `master` su https://r3f-cheers.netlify.app a ogni push; la build è configurata in `netlify.toml`.
+**Deploy:** Netlify pubblica `master` su https://cheers.emmelleppi.me a ogni push (risponde anche il vecchio
+r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 
 **Screenshot:** l'utente segue spesso da cellulare: a fine di ogni lavorazione mostrare gli screenshot (desktop e telefono).
 

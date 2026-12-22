@@ -2,7 +2,7 @@
 
 A cold bottle you can grab, shake and throw, simulated in real time in the browser.
 
-**[Live demo](https://r3f-cheers.netlify.app)**
+**[Live demo](https://cheers.emmelleppi.me)**
 
 ![](screenshot.jpg)
 

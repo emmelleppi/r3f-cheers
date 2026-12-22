@@ -43,7 +43,7 @@ liquido perde volume.
 
 ## Misurare su un dispositivo vero
 
-`https://r3f-cheers.netlify.app/?profile`, poi **Run test** (circa 15 secondi) e **Copy** o **Share**.
+`https://cheers.emmelleppi.me/?profile`, poi **Run test** (circa 15 secondi) e **Copy** o **Share**.
 Il report contiene fps a riposo e sotto stress, costo di ogni stage, tempi di caricamento, GPU ed errori. Non viene inviato a nessuno.
 **Parts** spegne i singoli stage dal vivo.
 

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "author": "Marco Ludovico Perego <https://github.com/emmelleppi>",
-  "homepage": "https://r3f-cheers.netlify.app",
+  "homepage": "https://cheers.emmelleppi.me",
   "scripts": {
     "dev": "vite --host",
     "dev:https": "HTTPS=1 vite --host",
