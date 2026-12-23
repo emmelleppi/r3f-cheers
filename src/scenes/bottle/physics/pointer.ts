@@ -1,18 +1,11 @@
-import type { Condensation } from '@bottle/effects/condensation';
 import * as THREE from 'three/webgpu';
 import type { PhysicsWorld } from './world';
 
 const _ndc = new THREE.Vector2();
 const _target = new THREE.Vector3();
 
-/**
- * What a finger or the mouse does to the bottle: pick it up and throw it, put it back on
- * its feet with a double tap, or draw in the mist.
- */
+/** Drag to pick up and throw the bottle, double tap to stand it up. */
 export class BottlePointer {
-  /** Draw on the glass instead of moving the bottle. */
-  drawing = false;
-
   private readonly raycaster = new THREE.Raycaster();
   /** The bottle is dragged in a plane facing the camera, so it never drifts in depth. */
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 0, 1));
@@ -23,8 +16,7 @@ export class BottlePointer {
     private readonly canvas: HTMLCanvasElement,
     private readonly camera: THREE.PerspectiveCamera,
     private readonly targets: THREE.Object3D[],
-    private readonly world: PhysicsWorld,
-    private readonly water: Condensation
+    private readonly world: PhysicsWorld
   ) {
     canvas.addEventListener('pointerdown', this.down);
     canvas.addEventListener('pointermove', this.move);
@@ -46,10 +38,6 @@ export class BottlePointer {
     this.raycaster.setFromCamera(_ndc.set(x, y), this.camera);
   }
 
-  private hit(): THREE.Vector3 | null {
-    return this.raycaster.intersectObjects(this.targets, false)[0]?.point ?? null;
-  }
-
   private isDoubleTap(event: PointerEvent): boolean {
     const { tap } = this;
     const near = Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 40;
@@ -64,33 +52,23 @@ export class BottlePointer {
 
   private readonly down = (event: PointerEvent) => {
     if (this.active !== null) return;
-    if (!this.drawing && this.isDoubleTap(event)) {
+    if (this.isDoubleTap(event)) {
       this.world.standUp();
       return;
     }
     this.aim(event);
-    const point = this.hit();
-    if (!point && !this.drawing) return;
+    const point = this.raycaster.intersectObjects(this.targets, false)[0]?.point;
+    if (!point) return;
     this.active = event.pointerId;
     this.canvas.setPointerCapture(event.pointerId);
-    // Even just holding the bottle leaves a fingerprint.
-    if (point) this.water.touch(this.world.toLocal(point));
-    if (this.drawing) return;
-    this.water.lift();
     this.canvas.classList.add('dragging');
-    this.world.startDrag(point!);
-    this.plane.constant = -point!.z * 0.5;
+    this.world.startDrag(point);
+    this.plane.constant = -point.z * 0.5;
   };
 
   private readonly move = (event: PointerEvent) => {
     if (event.pointerId !== this.active) return;
     this.aim(event);
-    if (!this.world.dragging) {
-      const point = this.hit();
-      if (point) this.water.touch(this.world.toLocal(point));
-      else this.water.lift();
-      return;
-    }
     const target = this.raycaster.ray.intersectPlane(this.plane, _target);
     if (!target) return;
     target.y = Math.max(target.y, 0.5);
@@ -101,7 +79,6 @@ export class BottlePointer {
     if (event.pointerId !== this.active) return;
     this.active = null;
     this.canvas.classList.remove('dragging');
-    this.water.lift();
     this.world.endDrag();
   };
 }

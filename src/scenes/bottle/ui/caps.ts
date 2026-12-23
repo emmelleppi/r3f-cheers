@@ -4,7 +4,6 @@ import type { DrinkName } from '@scenes/sceneConfig';
 const designs = {
   beer: {
     name: 'Honey Bear',
-    kind: 'Lager',
     color: '#ffc64a',
     paper: '#123d36',
     mark: `<path fill="#ffc650" d="M-17-10a7 7 0 1 1 9-9q8-2 16 0a7 7 0 1 1 9 9l4 14-7 11-14 7-14-7-7-11Z"/>
@@ -14,7 +13,6 @@ const designs = {
   },
   cola: {
     name: 'Toucan',
-    kind: 'Lime cola',
     color: '#ff6653',
     paper: '#ce203c',
     mark: `<g transform="rotate(-23)"><path fill="#155338" d="M-23 10a23 23 0 0 1 46 0Z"/>
@@ -23,7 +21,6 @@ const designs = {
   },
   water: {
     name: 'Little Whale',
-    kind: 'Sparkling water',
     color: '#83e7f6',
     paper: '#1369cb',
     mark: `<path fill="#fffbe9" d="M-22 4C-22-12-3-15 5-4q6 9 12 1-7-3-6-12 6 0 9 6 2-6 8-7 1 9-7 13Q19 15-3 15-22 15-22 4"/>
@@ -32,7 +29,6 @@ const designs = {
   },
   wine: {
     name: 'Night Fox',
-    kind: 'Red wine',
     color: '#e99380',
     paper: '#6f1639',
     mark: `<path fill="#ffc090" d="M-20-19-6-9H6l14-10-4 23L0 22-16 4Z"/>
@@ -41,7 +37,6 @@ const designs = {
   },
   grog: {
     name: 'Pirate Grog',
-    kind: 'Fuming brew',
     color: '#b5c976',
     paper: '#242634',
     mark: `<g stroke="#fff7d6" stroke-width="4" stroke-linecap="round"><path d="M-16 18 16 6m-32 0 32 12"/></g>
@@ -50,16 +45,12 @@ const designs = {
   },
   slurm: {
     name: 'Slurm',
-    kind: 'Slime soda',
     color: '#ce9aff',
     paper: '#7130be',
     mark: `<path fill="#ff7cc6" d="M-19-5q-5-14 9-8l21 8q18 5 6 12L-7 14q-16 6-12-7Z"/>
       <path fill="#e1ff3b" stroke="#292337" stroke-width="2" stroke-linejoin="round" d="M0-23 17-22 5-4h10L-12 24l6-20h-10Z"/>`,
   },
-} satisfies Record<
-  DrinkName,
-  { name: string; kind: string; color: string; paper: string; mark: string }
->;
+} satisfies Record<DrinkName, { name: string; color: string; paper: string; mark: string }>;
 
 /** One continuous scalloped edge, with the same 21 folds as a real crown. */
 const skirt = Array.from({ length: 21 }, (_, i) => {

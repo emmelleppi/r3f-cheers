@@ -108,7 +108,6 @@
     background 160ms;
 }
 
-.tool[hidden],
 .tool span,
 .tool[aria-pressed="true"] .off,
 .tool[aria-pressed="false"] .on {
@@ -124,23 +123,10 @@
   background: var(--sun);
 }
 
-.tool.draw,
-.tool.reset {
-  position: fixed;
-  bottom: calc(var(--bottom) + (var(--size) - var(--button)) / 2);
-  right: var(--right);
-}
-
-.tool.draw {
-  right: calc(var(--right) + var(--button) + var(--gap));
-}
-
-.tool.draw,
 .tool.sound {
   padding: 0 18px;
 }
 
-.tool.draw span,
 .tool.sound span {
   display: inline;
 }
@@ -148,45 +134,6 @@
 .tool:active {
   transform: translateY(3px);
   box-shadow: none;
-}
-
-#app-canvas:has(~ #controls .draw[aria-pressed="true"]) {
-  cursor: crosshair;
-}
-
-.caption {
-  position: absolute;
-  bottom: var(--bottom);
-  left: var(--left);
-  display: grid;
-  gap: 8px;
-}
-
-.caption strong {
-  font:
-    400 clamp(25px, 2.8vw, 44px) / 1 Shrikhand,
-    Georgia,
-    serif;
-  letter-spacing: -0.025em;
-}
-
-.kind {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.kind b {
-  background: var(--ink);
-  border-radius: 6px;
-  color: var(--cream);
-  font-weight: inherit;
-  font-size: 12px;
-  padding: 4px 7px;
-  letter-spacing: 0.04em;
 }
 
 .drinks {
@@ -267,76 +214,6 @@
   }
 }
 
-.guide {
-  position: fixed;
-  inset: 0;
-  pointer-events: auto;
-  margin: auto;
-  width: min(390px, 90vw);
-  max-height: 85dvh;
-  padding: 30px;
-  color: var(--ink);
-  background: var(--cream);
-  border: 3px solid;
-  border-radius: 32px;
-  box-shadow: 0 7px 0;
-  overscroll-behavior: contain;
-}
-
-.guide::backdrop {
-  background: rgb(30 26 52 / 45%);
-}
-
-.guide h2 {
-  font:
-    400 clamp(25px, 7vw, 34px) / 1.2 Shrikhand,
-    Georgia,
-    serif;
-  letter-spacing: -0.04em;
-  margin-bottom: 24px;
-}
-
-.guide li {
-  display: grid;
-  grid-template-columns: 38px 1fr;
-  gap: 14px;
-  align-items: start;
-  font:
-    500 14px / 1.4 system-ui,
-    sans-serif;
-}
-
-.guide li + li {
-  margin-top: 20px;
-}
-
-.guide li svg:not(.cap) {
-  padding: 5px;
-}
-
-.guide b {
-  display: block;
-  font:
-    600 18px / 1.35 Fredoka,
-    system-ui,
-    sans-serif;
-}
-
-.guide .close {
-  position: absolute;
-  top: 22px;
-  right: 20px;
-  background: var(--sun);
-  --button: 42px;
-}
-
-.guide .effects {
-  margin-top: 20px;
-  width: 100%;
-  background: var(--sun);
-  height: 42px;
-}
-
 @media (max-width: 880px), (max-height: 570px) {
   #controls {
     --pad: clamp(14px, 4.5vw, 28px);
@@ -349,37 +226,11 @@
   .brand {
     font-size: clamp(30px, 9vw, 45px);
   }
-  .tool.draw,
-  .tool.reset {
-    position: static;
-  }
-  .tool.draw,
   .tool.sound {
     padding: 0;
   }
-  .tool.reset,
-  .tool.draw span,
-  .tool.sound span,
-  .kind b {
+  .tool.sound span {
     display: none;
-  }
-  .caption {
-    bottom: calc(var(--bottom) + var(--size) + 22px);
-    left: 50%;
-    translate: -50% 0;
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    gap: 12px;
-    white-space: nowrap;
-  }
-  .caption strong {
-    font-size: 23px;
-  }
-  .kind {
-    font-size: 11px;
-    padding-left: 12px;
-    border-left: 1px solid;
   }
   .drinks {
     gap: clamp(4px, 1.8vw, 10px);
@@ -409,24 +260,10 @@
 }
 
 /* A short viewport has very little room below the standing bottle. */
-@media (max-width: 880px) and (min-aspect-ratio: 1 / 2) {
-  .caption {
-    top: min(calc(var(--top) + var(--button) + 24px), 12dvh);
-    bottom: auto;
-  }
-}
-
 @media (max-width: 880px) and (max-height: 610px), (max-width: 880px) and (min-aspect-ratio: 5 / 6) {
   #controls {
     --size: 44px;
     --bottom: max(12px, env(safe-area-inset-bottom));
-  }
-  .caption {
-    top: calc(var(--top) + var(--button) + 13px);
-    bottom: auto;
-  }
-  .caption strong {
-    font-size: 19px;
   }
 }
 
@@ -439,20 +276,6 @@
     translate: none;
     gap: 2px;
   }
-  .caption {
-    top: auto;
-    bottom: var(--bottom);
-    left: auto;
-    right: var(--right);
-    translate: none;
-    display: grid;
-    justify-items: end;
-    gap: 5px;
-  }
-  .kind {
-    border: none;
-    padding: 0;
-  }
 }
 
 @media (max-height: 570px) and (max-width: 790px) and (orientation: landscape) {
@@ -460,22 +283,6 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     row-gap: 13px;
-  }
-}
-
-@media (max-height: 550px) and (orientation: portrait) {
-  .caption {
-    display: none;
-  }
-}
-
-@media (max-width: 350px) {
-  .guide {
-    padding: 24px 18px;
-  }
-  .guide .close {
-    top: 16px;
-    right: 12px;
   }
 }
 

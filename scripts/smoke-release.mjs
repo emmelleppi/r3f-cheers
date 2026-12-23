@@ -43,7 +43,7 @@ try {
   report('?stats', [...stats.problems, ...expect(stats, { api: 'webgpu', hud: 'Three WebGPU' })]);
   const slow = await visit('?quality=low');
   report('?quality=low', [...slow.problems, ...expect(slow, { api: 'webgpu', canvas: [960, 540] })]);
-  report('switch drinks and draw on cold bottles', await testDrinks());
+  report('scene controls and drink selection', await testDrinks());
   report('Slurm alias and post effects', await testPost());
   report('?profile', await testProfiler());
   for (const query of ['?dpr=0.5', '?dpr=1&scale=0.5']) {
@@ -152,36 +152,34 @@ async function visit(query) {
   return { ...state, problems };
 }
 
-/** Start on beer with Draw active, then switch between dry and chilled bottles. */
+/** Start on beer and switch between dry and chilled bottles. */
 async function testDrinks() {
   const problems = await browser.evaluate(async () => {
     const errors = [];
     const intro = document.querySelector('#preloader');
     if (intro.getAttribute('aria-valuenow') !== '100' || getComputedStyle(intro).visibility !== 'hidden')
       errors.push('The loading screen did not finish');
-    const guide = document.querySelector('.guide');
-    document.querySelector('.help').click();
-    if (!guide.open || !guide.contains(document.activeElement))
-      errors.push('Guide did not receive focus');
-    guide.querySelector('.close').click();
-    if (guide.open) errors.push('Guide did not close');
+    if (document.querySelector('#controls :is(.guide, .help, .draw, .reset, .caption, .post)'))
+      errors.push('Unexpected controls on the main screen');
+    const sound = document.querySelector('.tools .sound');
+    const initial = sound.getAttribute('aria-pressed');
+    sound.click();
+    await Promise.resolve();
+    if (sound.getAttribute('aria-pressed') === initial) errors.push('Sound did not toggle');
+    sound.click();
     const models = () => performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.glb'));
     if (models().length !== 1 || !models()[0].name.endsWith('/bottle.glb')) {
       errors.push('Expected only the beer model at startup');
     }
     const group = document.querySelector('.drinks');
     if (group.querySelectorAll('button .cap').length !== 6) errors.push('Missing bottle caps');
-    const draw = [...document.querySelectorAll('.tools button')].find(
-      (b) => b.textContent.trim() === 'Draw'
-    );
-    draw.click();
-    for (const [title, name, cold] of [
-      ['Red wine', 'wine', false],
-      ['Sparkling water', 'water', true],
-      ['Pirate grog', 'grog', false],
-      ['Slurm', 'slurm', false],
-      ['Cola', 'cola', true],
-      ['Beer', 'beer', true],
+    for (const [title, name] of [
+      ['Red wine', 'wine'],
+      ['Sparkling water', 'water'],
+      ['Pirate grog', 'grog'],
+      ['Slurm', 'slurm'],
+      ['Cola', 'cola'],
+      ['Beer', 'beer'],
     ]) {
       const button = group.querySelector(`button[title="${title}"]`);
       button.click();
@@ -190,15 +188,10 @@ async function testDrinks() {
         await new Promise((resolve) => requestAnimationFrame(resolve));
       if (
         new URL(location.href).searchParams.get('drink') !== name ||
-        button.getAttribute('aria-pressed') !== 'true'
+        button.getAttribute('aria-pressed') !== 'true' ||
+        group.querySelectorAll('[aria-pressed="true"]').length !== 1
       )
         errors.push(`Failed to switch to ${name}`);
-      if (draw.offsetWidth > 0 !== cold || draw.getAttribute('aria-pressed') !== 'false')
-        errors.push(`Incorrect Draw state on ${name}`);
-      if (
-        document.querySelector('.caption strong').textContent !== button.getAttribute('aria-description')
-      )
-        errors.push(`Incorrect caption on ${name}`);
     }
     if (models().length !== 6) errors.push('Expected one download per model');
     if (intro.getAttribute('aria-valuenow') !== '100') errors.push('Model changes restarted the loader');
@@ -214,7 +207,7 @@ async function testPost() {
     const panel = document.querySelector('.post');
     if (!panel || panel.hidden) return ['Missing post effects'];
     const errors = [];
-    if (document.querySelector('.caption strong').textContent !== 'Slurm')
+    if (!document.querySelector('.drinks button[aria-label="Slurm"][aria-pressed="true"]'))
       errors.push('Legacy drink link failed');
     const canvas = document.querySelector('#app-canvas');
     const copy = new OffscreenCanvas(48, 27).getContext('2d', { willReadFrequently: true });

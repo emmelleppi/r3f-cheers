@@ -16,10 +16,9 @@ with plastic screw caps. Red wine and Pirate Grog have glass bottles sealed with
 - **Drag** the bottle to move and throw it. **Double tap** to stand it up, or wait: it gets up on its own.
 - The six illustrated caps change the drink: beer, cola, sparkling water, red wine, and two that do not exist: a pirate grog that
   fumes and eats its own label, and a glowing slime.
-- **Draw** lets a finger write in the condensation on beer, cola and sparkling water.
 - **Shake**, on phones, makes the bottle follow the real movements of the phone. iPhones ask for permission first.
 - **Sound** is synthesised from the simulation. On iPhones the silent switch mutes it.
-- **? → Post effects** opens a live editor. **Bypass** previews the scene without post-processing.
+- [**Post effects**](https://cheers.emmelleppi.me/?post) opens a live editor. **Bypass** previews the scene without post-processing.
   **Reset** restores the original settings. Edits last until you reload.
 
 ## Run

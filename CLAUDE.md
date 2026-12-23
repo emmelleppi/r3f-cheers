@@ -20,7 +20,7 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 - WebGPU obbligatorio: senza, si mostra un messaggio. Nessun fallback WebGL.
 - Risoluzione e qualità statiche, scelte all'avvio. Niente materiali PBR o luci di three, niente `mx_noise` nei fragment.
 - Birra e cola in vetro con corona metallica, acqua e Slurm in PET con tappo a vite in plastica,
-  vino e Grog in vetro con solo sughero. Tappo sempre chiuso. Condensa e Draw solo su birra, cola e acqua.
+  vino e Grog in vetro con solo sughero. Tappo sempre chiuso. Condensa solo su birra, cola e acqua.
 - Sei bevande in `src/scenes/sceneConfig.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale. Quattro vere e due di
   fantasia: Pirate Grog (omaggio a Monkey Island: fumi, sfrigolio, etichetta corrosa) e Slurm (omaggio a Futurama, grafica originale).
   Quello che solo loro fanno sta in `magic`, spento nelle altre.
@@ -58,11 +58,11 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `shape.ts`, `fluid/field.ts` | SDF 2D (raggio, y): x = cavità, y = superficie esterna |
 | `physics/body.ts` | Corpo rigido: contatti di una bottiglia (cerchi attorno all'asse) con dei piani |
 | `physics/world.ts` | Pareti, trascinamento, rialzarsi da sola, moto della bottiglia come forze apparenti |
-| `physics/pointer.ts` | Dito o mouse: prendere, doppio tocco, disegnare sulla condensa |
+| `physics/pointer.ts` | Dito o mouse: trascinare, lanciare, doppio tocco per rialzare |
 | `physics/phone.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
 | `audio/sound.ts` | Colpi, sciabordio, frizzare, su `engine.audio` |
-| `ui/controls.ts`, `ui/controls.css`, `ui/caps.ts` | Comandi, guida e selettore delle bevande |
-| `ui/post.ts`, `ui/post.css` | Pannello di post-processing caricato su richiesta dalla guida o con `?post` |
+| `ui/controls.ts`, `ui/controls.css`, `ui/caps.ts` | Comandi audio e movimento, selettore delle bevande |
+| `ui/post.ts`, `ui/post.css` | Pannello di post-processing caricato solo con `?post` |
 | `label/designs.ts`, `label/grog.ts`, `label/slurm.ts` | Le etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
 | `label/label.ts` | Etichetta incollata: canvas → texture, sagoma, davanti e retro |
 | `label/pen.ts`, `label/fonts.ts` | Disegno, inchiostri e finiture, font scaricati da noi |

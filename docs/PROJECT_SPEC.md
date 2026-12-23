@@ -25,7 +25,7 @@ I valori estetici approvati sono in `src/scenes/sceneConfig.ts` (`LOOK`, `DRINKS
   3. interno della bottiglia tracciato in una texture (`prePasses`);
   4. scena e post.
 - Ogni voce è uno *stage* (`src/scenes/bottle/stages.ts`): si può misurare e spegnere dal profiler.
-- `?post` o **? → Post effects** apre il pannello opzionale per cambiare il post-processing durante la sessione.
+- `?post` apre il pannello opzionale per cambiare il post-processing durante la sessione.
 
 ## Livelli di qualità
 

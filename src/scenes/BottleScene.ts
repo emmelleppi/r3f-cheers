@@ -78,7 +78,7 @@ export class BottleScene implements SceneController {
   readonly phone = new PhoneMotion();
   readonly sound: Sound;
 
-  pointer!: BottlePointer;
+  private pointer!: BottlePointer;
   solver!: FluidSolver;
   probe!: LiquidProbe;
 
@@ -380,7 +380,7 @@ export class BottleScene implements SceneController {
   private connect(meshes: THREE.Mesh[]): void {
     const { engine, physics, probe } = this;
     const { camera } = this.backend.cameraRig;
-    this.pointer = new BottlePointer(engine.canvas, camera, meshes, physics, this.condensation);
+    this.pointer = new BottlePointer(engine.canvas, camera, meshes, physics);
     if (!engine.settings.hideUi) this.controls = createControls(this, this.backend);
 
     physics.onKnock = (speed, height) => {
@@ -644,7 +644,6 @@ export class BottleScene implements SceneController {
     ]);
     if (!fill || selection !== this.selection) return;
     Object.assign(state, { drink: name, liquidColor, glassColor, capColor });
-    this.controls?.updateDraw();
     this.showBottle(name);
     setShape(fill);
     this.solver.refill(fill);
