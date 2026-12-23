@@ -1,6 +1,9 @@
 import { Signal } from '@core/Signal';
 import { clamp } from '@math/math';
 
+// Touch browsers may only grant activation at the end of the gesture.
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+
 export interface PlaySoundOptions {
   group?: string;
   volume?: number;
@@ -67,8 +70,8 @@ export class AudioManager {
     if (this.attached || typeof window === 'undefined') return;
     this.attached = true;
     if (autoUnlock) {
-      window.addEventListener('pointerdown', this.handleFirstGesture, { passive: true });
-      window.addEventListener('keydown', this.handleFirstGesture, { passive: true });
+      for (const event of GESTURES)
+        window.addEventListener(event, this.handleGesture, { passive: true });
     }
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
   }
@@ -237,7 +240,7 @@ export class AudioManager {
   dispose(): void {
     if (this.attached && typeof window !== 'undefined') {
       this.attached = false;
-      this.removeGestureListeners();
+      for (const event of GESTURES) window.removeEventListener(event, this.handleGesture);
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     }
     this.buffers.clear();
@@ -306,7 +309,6 @@ export class AudioManager {
     if (this.ctx !== context || this.unlocked) return;
 
     this.unlocked = true;
-    this.removeGestureListeners();
 
     for (const [id, raw] of this.rawBuffers) {
       this.rawBuffers.delete(id);
@@ -323,12 +325,10 @@ export class AudioManager {
     this.onUnlock.dispatch();
   }
 
-  private removeGestureListeners(): void {
-    window.removeEventListener('pointerdown', this.handleFirstGesture);
-    window.removeEventListener('keydown', this.handleFirstGesture);
-  }
-
-  private readonly handleFirstGesture = (): void => {
+  private readonly handleGesture = (): void => {
+    // Keep listening after the first unlock: resuming after a call or switching
+    // apps may require another trusted gesture, even if resume() is still pending.
+    if (document.hidden || (this.unlocked && this.ctx?.state === 'running')) return;
     void this.unlock().catch(() => {
       // Listeners stay attached: some platforms need a later, stronger activation.
     });

@@ -195,6 +195,7 @@ const STORAGE_KEY = 'liquid-bottle:muted';
 /** The sounds of the bottle on the engine's audio, which starts with the first tap. */
 export class Sound {
   private engine: SoundEngine | null = null;
+  private playback = false;
 
   constructor(private readonly audio: AudioManager) {
     audio.setMuted(localStorage.getItem(STORAGE_KEY) === '1');
@@ -207,18 +208,50 @@ export class Sound {
 
   setMuted(muted: boolean): void {
     this.audio.setMuted(muted);
+    this.setPlayback(!muted);
+    if (!muted) {
+      // Resume within the button's click, then let the user hear a light tap
+      // even when the bottle is completely still.
+      void this.audio.unlock().then(
+        () => this.knock(40, false, 'crown'),
+        () => {
+          /* The next gesture can retry. */
+        }
+      );
+    }
     localStorage.setItem(STORAGE_KEY, muted ? '1' : '0');
   }
 
+  /** Request media audio on iOS only when the user explicitly turns Sound on.
+   * Ordinary bottle gestures keep the default silent-switch behaviour. */
+  private setPlayback(on: boolean): void {
+    if (this.playback === on) return;
+    try {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (!session) return;
+      if (on && session.type === 'auto') {
+        session.type = 'playback';
+        this.playback = true;
+      } else if (!on) {
+        if (session.type === 'playback') session.type = 'auto';
+        this.playback = false;
+      }
+    } catch {
+      // Some embedded browsers expose the API but disallow changing the session.
+    }
+  }
+
   update(slosh: number, fizz: number, delta: number): void {
-    if (!this.muted) this.engine?.update(slosh, fizz, delta);
+    if (!this.muted && this.engine?.context.state === 'running') this.engine.update(slosh, fizz, delta);
   }
 
   knock(speed: number, onCap: boolean, closure: Closure): void {
-    if (!this.muted) this.engine?.knock(speed, onCap, closure);
+    if (!this.muted && this.engine?.context.state === 'running')
+      this.engine.knock(speed, onCap, closure);
   }
 
   dispose(): void {
+    this.setPlayback(false);
     this.audio.onUnlock.remove(this.start);
     this.engine?.dispose();
     this.engine = null;

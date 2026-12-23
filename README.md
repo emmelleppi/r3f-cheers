@@ -17,7 +17,7 @@ with plastic screw caps. Red wine and Pirate Grog have glass bottles sealed with
 - The six illustrated caps change the drink: beer, cola, sparkling water, red wine, and two that do not exist: a pirate grog that
   fumes and eats its own label, and a glowing slime.
 - **Shake**, on phones, makes the bottle follow the real movements of the phone. iPhones ask for permission first.
-- **Sound** is synthesised from the simulation. On iPhones the silent switch mutes it.
+- **Sound** is synthesised from the simulation. On iPhone, turn Sound off and back on to request media playback in silent mode where supported.
 - [**Post effects**](https://cheers.emmelleppi.me/?post) opens a live editor. **Bypass** previews the scene without post-processing.
   **Reset** restores the original settings. Edits last until you reload.
 

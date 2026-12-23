@@ -144,6 +144,57 @@ describe('AudioManager', () => {
     audio.dispose();
   });
 
+  it('can unlock at touchend even when the initial resume is still pending', async () => {
+    let release;
+    window.AudioContext = class extends FakeContext {
+      async resume() {
+        if (!release)
+          await new Promise((resolve) => {
+            release = resolve;
+          });
+        await super.resume();
+      }
+    };
+    const audio = new AudioManager();
+    let starts = 0;
+    audio.onUnlock.add(() => starts++);
+    audio.attach();
+    window.dispatchEvent(new Event('pointerdown'));
+    await settle();
+    assert.equal(starts, 0);
+    window.dispatchEvent(new Event('touchend'));
+    await settle();
+    assert.equal(starts, 1);
+    release();
+    await settle();
+    assert.equal(starts, 1);
+    assert.equal(contexts.length, 1);
+    audio.dispose();
+  });
+
+  it('recovers on a tap when returning to the page did not restore audio', async () => {
+    const audio = new AudioManager();
+    let starts = 0;
+    audio.onUnlock.add(() => starts++);
+    audio.attach();
+    await audio.unlock();
+    const context = contexts[0];
+    context.state = 'interrupted';
+    context.blocked = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
+    assert.equal(context.state, 'interrupted');
+    context.blocked = false;
+    window.dispatchEvent(new Event('pointerup'));
+    await settle();
+    assert.equal(context.state, 'running');
+    assert.equal(starts, 1);
+    audio.dispose();
+    window.dispatchEvent(new Event('touchend'));
+    window.dispatchEvent(new Event('click'));
+    assert.equal(contexts.length, 1);
+  });
+
   it('plays the loop region with a fade-in and fades out from the audible level', async () => {
     const audio = new AudioManager();
     await audio.unlock();
