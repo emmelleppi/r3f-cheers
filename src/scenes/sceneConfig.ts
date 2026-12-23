@@ -208,7 +208,7 @@ export const DRINKS = {
     foamThick: '#cdc98a',
     chill: 0,
     drag: 0.7,
-    label: 'monkeys',
+    label: 'hazard',
     magic: { swirl: 0.55, fumes: 1.1, fumesColor: '#9db84a', sizzle: 0.16, corroded: 0.16 },
   },
   slurp: {
@@ -232,7 +232,7 @@ export const DRINKS = {
     foamThick: '#c4ff6a',
     chill: 0,
     drag: 1.6,
-    label: 'snail',
+    label: 'slurp',
     magic: { glow: 1.3, swirl: 0.9, lumpy: 1, slime: 0.9, thickness: 0.75 },
   },
 } satisfies Record<string, Drink>;

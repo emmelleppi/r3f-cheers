@@ -22,10 +22,12 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 - Bottiglia originale (non la sagoma Coca-Cola), tappo sempre chiuso. Stappare e versare: escluso per ora.
 - Sei bevande in `src/scenes/sceneConfig.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale. Quattro vere e due di
   fantasia: Pirate Grog (omaggio a Monkey Island: fumi, sfrigolio, etichetta corrosa) e Slurp! (omaggio allo Slurm di Futurama, che è
-  un marchio: nome e lumaca sono originali). Quello che solo loro fanno sta in `magic`, spento nelle altre, dove costa meno dell'1% del frame.
+  un marchio: nome e grafica sono originali). Quello che solo loro fanno sta in `magic`, spento nelle altre, dove costa meno dell'1% del frame.
 - Niente Rapier: pesava 1 MB per un solo corpo contro sei piani. Il corpo rigido è in `physics/body.ts`.
-- Etichette in inglese, una serie con un animale per bevanda: Honey Bear (lager), Toucan (lime cola), Little Whale (acqua),
-  Night Fox (vino), tre scimmie pirata (grog), lumaca con la corona (slurp). Ognuna ha la sua forma. Pochi testi e grandi: sul telefono l'etichetta è larga circa 90 px.
+- Etichette in inglese: Honey Bear (orso dorato), Toucan (lime), Little Whale (onde argentate),
+  Night Fox (volpe e luna in rame), Pirate Grog (strisce di pericolo), Slurp! (bolle iridescenti).
+  Pochi testi e grandi: sul telefono l'etichetta è larga circa 90 px. Lo stesso disegno genera colore e finiture:
+  R lamina, G vernice, R+G iridescenza, B rilievo. La texture delle finiture è lineare a metà risoluzione.
 - Vino: opaco, lo sfondo non deve passare, e niente condensa (un rosso non si serve freddo). `body` in `sceneConfig.ts` è il colore
   proprio del liquido, per quelli densi o torbidi: somma luce a ogni passo, quasi gratis.
 - Caricamento: tutto in `index.html`, senza JavaScript. Sagoma da `profile.ts`, sovrapposta alla bottiglia 3D: se cambiano camera o
@@ -61,7 +63,7 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `ui/controls.ts` | Pulsanti in basso |
 | `label/designs.ts` | Le etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
 | `label/label.ts` | Etichetta incollata: canvas → texture, sagoma, davanti e retro |
-| `label/pen.ts`, `label/fonts.ts` | Aiuti per disegnare (testo ad arco, specchio), font scaricati da noi |
+| `label/pen.ts`, `label/fonts.ts` | Disegno, inchiostri e finiture, font scaricati da noi |
 | `fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |
 | `fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
 | `fluid/head.ts` | Vita della testa di schiuma: cresce scuotendo, poi si riassorbe |

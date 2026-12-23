@@ -23,9 +23,6 @@ importers:
       '@fontsource/lilita-one':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource/pirata-one':
-        specifier: 5.3.1
-        version: 5.3.1
       '@fontsource/shrikhand':
         specifier: 5.3.1
         version: 5.3.1
@@ -148,9 +145,6 @@ packages:
 
   '@fontsource/lilita-one@5.3.1':
     resolution: {integrity: sha512-L/RE6BZiqJt75wu6A4a2Np1FONioWxEONPS1n67PuhusLZb5RnHZww9rog+IlVC4WLDmlMp6PZBKvcoPgrpuVA==}
-
-  '@fontsource/pirata-one@5.3.1':
-    resolution: {integrity: sha512-+6+OJsJJefD/NDa2uXmY3/OGv4xRnAytRAwTIGrZPsdfOxKKZg/gY5zX52oQkkvF1sft4amvkfAxgs4FD0QlNA==}
 
   '@fontsource/shrikhand@5.3.1':
     resolution: {integrity: sha512-tla7NqpUaY+IwHzmMsNksON8L8f3UTpcr5MRYxDQxZjd0g7undU801m8SYndk+g9lDUBvkUp5yjDj9iA95BvBw==}
@@ -656,8 +650,6 @@ snapshots:
   '@fontsource/josefin-sans@5.3.1': {}
 
   '@fontsource/lilita-one@5.3.1': {}
-
-  '@fontsource/pirata-one@5.3.1': {}
 
   '@fontsource/shrikhand@5.3.1': {}
 

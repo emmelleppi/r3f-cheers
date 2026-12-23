@@ -1,5 +1,11 @@
 /** Drawing helpers for the labels. One unit is 0.1 mm, the origin is the centre of the paper, y down. */
-export type Color = string | CanvasGradient;
+/** Plain colours print matte. The second plate encodes foil, varnish and relief in RGB. */
+export type Color = string | { readonly ink: string; readonly finish: string };
+
+export const foil = (ink: string): Color => ({ ink, finish: '#ff00bc' });
+export const raised = (ink: string): Color => ({ ink, finish: '#0000ff' });
+export const lacquer = (ink: string): Color => ({ ink, finish: '#00ffff' });
+export const hologram = (ink: string): Color => ({ ink, finish: '#ffffbc' });
 
 export interface TextStyle {
   readonly font: string;
@@ -12,17 +18,21 @@ export interface TextStyle {
 }
 
 export class Pen {
-  constructor(readonly c: CanvasRenderingContext2D) {}
+  constructor(
+    private readonly c: CanvasRenderingContext2D,
+    private readonly finishes = false
+  ) {}
 
-  circle(x: number, y: number, r: number, color: Color): void {
-    this.ellipse(x, y, r, r, color);
+  private paint(color: Color): string {
+    if (typeof color === 'string') return this.finishes ? '#000' : color;
+    return this.finishes ? color.finish : color.ink;
   }
 
-  ellipse(x: number, y: number, rx: number, ry: number, color: Color, turn = 0): void {
+  circle(x: number, y: number, r: number, color: Color): void {
     const { c } = this;
     c.beginPath();
-    c.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
-    c.fillStyle = color;
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = this.paint(color);
     c.fill();
   }
 
@@ -31,13 +41,13 @@ export class Pen {
     c.beginPath();
     c.arc(x, y, r, 0, Math.PI * 2);
     c.lineWidth = width;
-    c.strokeStyle = color;
+    c.strokeStyle = this.paint(color);
     c.stroke();
   }
 
   /** A shape written as an SVG path. */
   shape(path: string, color: Color): void {
-    this.c.fillStyle = color;
+    this.c.fillStyle = this.paint(color);
     this.c.fill(new Path2D(path));
   }
 
@@ -45,16 +55,34 @@ export class Pen {
     const { c } = this;
     c.lineWidth = width;
     c.lineCap = c.lineJoin = 'round';
-    c.strokeStyle = color;
+    c.strokeStyle = this.paint(color);
     c.stroke(new Path2D(path));
   }
 
-  /** Draws only inside an SVG path. */
-  inside(path: string, draw: () => void): void {
-    this.c.save();
-    this.c.clip(new Path2D(path));
-    draw();
-    this.c.restore();
+  /** Follow the same rounded outline as the cut paper. */
+  frame(
+    w: number,
+    h: number,
+    top: number,
+    bottom: number,
+    inset: number,
+    width: number,
+    color: Color
+  ): void {
+    const { c } = this;
+    const x = w - inset;
+    const y = h - inset;
+    c.beginPath();
+    c.roundRect(
+      -x,
+      -y,
+      2 * x,
+      2 * y,
+      [top, top, bottom, bottom].map((r) => Math.max(0, r - inset))
+    );
+    c.lineWidth = width;
+    c.strokeStyle = this.paint(color);
+    c.stroke();
   }
 
   /** Draws on the right, then again mirrored on the left. */
@@ -85,7 +113,7 @@ export class Pen {
       c.lineTo(x + Math.sin(a) * d, y - Math.cos(a) * d);
     }
     c.closePath();
-    c.fillStyle = color;
+    c.fillStyle = this.paint(color);
     c.fill();
   }
 
@@ -98,7 +126,7 @@ export class Pen {
       c.moveTo(x, y);
       c.arc(x, y, r, a, a + Math.PI / count);
     }
-    c.fillStyle = color;
+    c.fillStyle = this.paint(color);
     c.fill();
   }
 
@@ -122,31 +150,11 @@ export class Pen {
     const { widths, total } = this.measure(value, style);
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    c.fillStyle = style.color;
+    c.fillStyle = this.paint(style.color);
     let left = x - total / 2;
     for (const [i, letter] of Array.from(value).entries()) {
       c.fillText(letter, left, y);
       left += widths[i]!;
-    }
-  }
-
-  /** Text on a circle around the origin, over the top or under the bottom of it. */
-  arch(value: string, radius: number, side: 'top' | 'bottom', style: TextStyle): void {
-    const { c } = this;
-    const { widths, total } = this.measure(value, style);
-    const way = side === 'top' ? 1 : -1;
-    const { spacing = 0, size } = style;
-    c.textAlign = 'center';
-    c.textBaseline = 'alphabetic';
-    c.fillStyle = style.color;
-    let along = -total / 2;
-    for (const [i, letter] of Array.from(value).entries()) {
-      const own = widths[i]! - spacing * size;
-      c.save();
-      c.rotate((way * (along + own / 2)) / radius);
-      c.fillText(letter, 0, -way * radius);
-      c.restore();
-      along += widths[i]!;
     }
   }
 }

@@ -70,13 +70,10 @@ export function createGlassMaterial(
     const scatter = vec3(0.8, 0.86, 0.9).mul(facing.mul(0.6).add(0.45));
     seen.assign(mix(seen, scatter, fog.mul(grain.mul(0.16).add(0.13))));
 
-    const paper = smoothstep(0.012, -0.012, label.distance(positionLocal)).toVar();
-    const lamp = max(dot(flat, vec3(-0.45, 0.4, 0.8)), 0)
-      .mul(0.62)
-      .add(0.36);
+    const { ink, coverage: paper } = label.front(positionLocal, flat, v);
     // Paper gets darker where it is damp.
     const damp = mist.mul(patchy).mul(0.1).oneMinus();
-    seen.assign(mix(seen, label.front(positionLocal).mul(lamp).mul(damp), paper));
+    seen.assign(mix(seen, ink.mul(damp), paper));
 
     // A drop focuses the light that enters on one side onto the other.
     const side = dot(lean, toLight).toVar();
@@ -88,7 +85,7 @@ export function createGlassMaterial(
     const f = schlick(max(dot(n, v), 0), mix(float(0.043), float(0.025), drop)).toVar();
     const reflected = studio(reflect(v.negate(), n))
       .mul(fog.mul(0.55).oneMinus())
-      .mul(paper.mul(drop.oneMinus()).mul(0.75).oneMinus());
+      .mul(paper.mul(drop.oneMinus()).mul(0.93).oneMinus());
     return vec4(seen.mul(f.oneMinus()).add(reflected.mul(f)).add(glint), 1);
   })();
   return material;
