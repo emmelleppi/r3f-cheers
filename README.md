@@ -1,6 +1,6 @@
 # Cheers!
 
-Six bottles you can grab, shake and throw, simulated in real time in the browser.
+An interactive liquid simulation by Marco Ludovico Perego, built with Three.js.
 
 **[Live demo](https://cheers.emmelleppi.me)**
 

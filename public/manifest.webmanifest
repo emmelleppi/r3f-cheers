@@ -1,7 +1,7 @@
 {
   "name": "Cheers!",
   "short_name": "Cheers!",
-  "description": "Grab, shake and throw six different bottles. Watch the liquid slosh, bubbles rise and foam settle in real time, with sound that follows every move.",
+  "description": "An interactive liquid simulation by Marco Ludovico Perego, built with Three.js.",
   "lang": "en",
   "start_url": "/",
   "display": "standalone",
