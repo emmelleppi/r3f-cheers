@@ -1,6 +1,7 @@
 import type { Condensation } from '@bottle/effects/condensation';
 import type { Label } from '@bottle/label/label';
 import { LIGHT, roughStudio, studio } from '@bottle/studio/studio';
+import { HEIGHT } from '@profile';
 import {
   cameraPosition,
   cameraViewMatrix,
@@ -23,6 +24,7 @@ import {
   smoothstep,
   sqrt,
   texture,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -42,7 +44,8 @@ export function createGlassMaterial(
   water: Condensation,
   label: Label,
   cap: CapMaterial,
-  wallIndex: THREE.Node<'float'>
+  wallIndex: THREE.Node<'float'>,
+  wear: THREE.Texture
 ): THREE.NodeMaterial {
   const material = new THREE.NodeMaterial();
   // Alpha is 0 outside the bottle's outline, dividing by it keeps blurred edges clean.
@@ -60,21 +63,25 @@ export function createGlassMaterial(
     const half = v.add(vec3(LIGHT.x, LIGHT.y, LIGHT.z)).normalize();
     const drop = smoothstep(0.002, 0.007, height).toVar();
 
-    const patchy = smoothNoise(positionLocal.mul(1.1)).mul(0.35).add(0.62);
-    const grain = smoothNoise(positionLocal.mul(34)).mul(0.5).add(0.5).toVar();
-    const fog = mist.mul(patchy).mul(drop.oneMinus()).clamp(0, 1).toVar();
-
     // Drops show what is behind them upside down.
     const shift = cameraViewMatrix.mul(vec4(tilt, 0)).xy.mul(height.mul(0.2).add(0.006)).toVar();
     const aspect = cameraViewMatrix.mul(vec4(flat, 0)).z.max(0.2);
     const uv = screenUV.sub(shift.mul(vec3(1, -1, 0).xy).mul(aspect));
-    const clear = behind(uv, float(0)).toVar();
-    const hazy = behind(screenUV.add(grain.sub(0.5).mul(0.003).mul(fog)), fog.mul(4.2)).toVar();
-    const seen = mix(clear, hazy, fog.mul(0.85)).toVar();
-    // Mist also scatters the light of the room.
+    const seen = behind(uv, float(0)).toVar();
     const facing = max(dot(flat, vec3(-0.35, 0.65, 0.67)), 0);
     const scatter = vec3(0.8, 0.86, 0.9).mul(facing.mul(0.6).add(0.45));
-    seen.assign(mix(seen, scatter, fog.mul(grain.mul(0.16).add(0.13))));
+    // Skip both noise reads and the blurred refraction on dry surfaces.
+    const damp = float(1).toVar();
+    const fog = float(0).toVar();
+    If(mist.greaterThan(0), () => {
+      const patchy = smoothNoise(positionLocal.mul(1.1)).mul(0.35).add(0.62);
+      const grain = smoothNoise(positionLocal.mul(34)).mul(0.5).add(0.5).toVar();
+      damp.assign(mist.mul(patchy).mul(0.1).oneMinus());
+      fog.assign(mist.mul(patchy).mul(drop.oneMinus()).clamp(0, 1));
+      const hazy = behind(screenUV.add(grain.sub(0.5).mul(0.003).mul(fog)), fog.mul(4.2));
+      seen.assign(mix(seen, hazy, fog.mul(0.85)));
+      seen.assign(mix(seen, scatter, fog.mul(grain.mul(0.16).add(0.13))));
+    });
 
     // The cork's seated end is visible through the neck. Intersect it just here,
     // outside the tracing loop, so it costs nothing along the rest of the bottle.
@@ -100,9 +107,8 @@ export function createGlassMaterial(
       seen.assign(mix(seen, cork.mul(vec3(0.64, 0.8, 0.45)), mask));
     });
 
-    const { ink, coverage: paper } = label.front(positionLocal, flat, v);
+    const { ink, coverage: paper, angle } = label.front(positionLocal, flat, v);
     // Paper gets darker where it is damp.
-    const damp = mist.mul(patchy).mul(0.1).oneMinus();
     seen.assign(mix(seen, ink.mul(damp), paper));
 
     // A drop focuses the light that enters on one side onto the other.
@@ -128,9 +134,19 @@ export function createGlassMaterial(
     }).Else(() => {
       reflection.assign(studio(reflect(v.negate(), n)));
     });
+    // A scratch scatters a highlight and catches light on a dark part of the wall.
+    // It belongs to the bottle, beneath both the paper and the condensation.
+    const uvWear = vec2(angle.div(2 * Math.PI).add(label.wearOffset), positionLocal.y.div(HEIGHT));
+    const scuff = texture(wear, uvWear)
+      .r.mul(paper.oneMinus())
+      .mul(drop.oneMinus())
+      .mul(fog.oneMinus())
+      .toVar();
     const reflected = reflection
+      .mul(scuff.mul(0.7).oneMinus())
       .mul(fog.mul(0.55).oneMinus())
       .mul(paper.mul(drop.oneMinus()).mul(0.93).oneMinus());
+    seen.assign(mix(seen, scatter, scuff.mul(pet.select(float(0.54), float(0.36)))));
     return vec4(seen.mul(f.oneMinus()).add(reflected.mul(f)).add(glint), 1);
   })();
   return material;

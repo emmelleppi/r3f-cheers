@@ -8,7 +8,7 @@ Six bottles you can grab, shake and throw, simulated in real time in the browser
 
 Built with [three.js](https://threejs.org) WebGPU and TSL, Vite and TypeScript.
 Each drink has its own bottle modelled with [Baku](https://github.com/anomalyco/baku).
-Beer and cola come in glass with steel crown caps. Sparkling water and Slurp! use ribbed PET
+Beer and cola come in glass with steel crown caps. Sparkling water and Slurm use ribbed PET
 with plastic screw caps. Red wine and Pirate Grog have glass bottles sealed with natural cork.
 
 ## Play
@@ -19,7 +19,8 @@ with plastic screw caps. Red wine and Pirate Grog have glass bottles sealed with
 - **Draw** lets a finger write in the condensation on beer, cola and sparkling water.
 - **Shake**, on phones, makes the bottle follow the real movements of the phone. iPhones ask for permission first.
 - **Sound** is synthesised from the simulation. On iPhones the silent switch mutes it.
-- **?** opens a quick guide to the gestures and controls.
+- **? → Post effects** opens a live editor. **Bypass** previews the scene without post-processing.
+  **Reset** restores the original settings. Edits last until you reload.
 
 ## Run
 
@@ -34,7 +35,8 @@ pnpm dev
 | URL parameter | |
 |---|---|
 | `?quality=low\|medium\|high` | Particle count and resolution. Chosen once at startup: `low` on touch devices, `medium` or `high` on computers |
-| `?drink=beer\|cola\|water\|wine\|grog\|slurp` | The drink to start with |
+| `?drink=beer\|cola\|water\|wine\|grog\|slurm` | The drink to start with. Older `slurp` links still work |
+| `?post` | Open the post-processing controls at startup |
 | `?profile` | Measures what every part of the frame costs on this device, and writes a report to copy or share. Nothing is sent |
 | `?stats` | Frame rate, CPU and GPU times |
 | `?debug` | Tweakpane panel, only with `pnpm dev`. Add `&particles` to see the raw liquid |
@@ -44,6 +46,8 @@ pnpm dev
 - **Liquid**: up to ~375k APIC particles on a grid fixed to the bottle, with an incompressible pressure solve.
   The bottle's motion reaches the liquid as fictitious forces.
 - **Glass, PET and liquid** are ray traced in the fragment shader, refracting at the outer wall, inner wall and liquid surface.
+- **Slurm** carries a bright dye with the simulated flow. A slow upward drift keeps it moving at rest.
+- **Post-processing**: pyramid bloom, Neutral tone mapping, sRGB conversion, SMAA, vignette and dithering.
 - **Bubbles** grow on the glass, rise, and turn into **foam** when they burst. Shaking frees more gas.
 - **Condensation**: up to 12k drops on the unrolled glass that grow, merge, run down and wipe the mist.
 - **Foam** also clings to the inside of the glass, and the wet bottle leaves rings and drops on the floor.

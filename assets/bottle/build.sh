@@ -5,13 +5,13 @@ here=$(cd "$(dirname "$0")" && pwd)
 ba="${BA:-$(command -v ba || echo "$HOME/.local/bin/ba")}"
 run() { "$ba" --session "liquid-bottle-$$" "$@"; }
 
-[ "$#" -gt 0 ] || set -- beer cola water wine grog slurp
+[ "$#" -gt 0 ] || set -- beer cola water wine grog slurm
 for drink do
   objects='["Glass","Cap"]'
   file="bottle-$drink"
   case "$drink" in
     beer) objects='["Glass","Lettering","Cap"]'; file=bottle ;;
-    cola|water|wine|grog|slurp) ;;
+    cola|water|wine|grog|slurm) ;;
     *) exit 1 ;;
   esac
   run script "$here/build.ts" --root "$here" --module_paths "$here" --params "{\"out\":\"$here\",\"name\":\"$drink\"}"

@@ -244,7 +244,7 @@ function makeCap() {
         ],
         60
       );
-    case 'slurp':
+    case 'slurm':
       return closure(
         [
           [0, 18.55],

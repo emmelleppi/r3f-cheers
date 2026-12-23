@@ -16,7 +16,7 @@ const splash = `M-205 -23
   C-84 182 -43 124 -79 113 C-109 104 -156 171 -181 144
   C-211 111 -139 84 -160 55 C-185 21 -143 -10 -205 -23Z`;
 
-// Draw the word as one piece of lettering, with room under the p for the swash.
+// Draw the word as one piece of lettering, with a curved underline.
 const letters = [
   // S
   `M-117 -67 C-114 -43 -128 -38 -141 -52 C-154 -67 -173 -61 -168 -46
@@ -35,17 +35,16 @@ const letters = [
   // r
   `M30 -40 Q51 -59 57 -41 C72 -64 90 -50 82 -26 Q78 -10 69 -20
    Q58 -31 59 -10 L59 18 C59 35 28 36 30 20 L32 -19 C32 -28 21 -29 30 -40Z`,
-  // p
-  `M94 -39 Q115 -57 122 -41 C150 -66 175 -41 166 -3
-   C161 22 142 34 121 23 L121 41 Q122 57 98 55 Q87 54 89 41
-   L95 -17 C97 -27 83 -27 94 -39Z
-   M123 -12 C121 7 136 9 139 -10 C143 -34 125 -32 123 -12Z`,
-  // !
-  `M182 -67 C184 -94 222 -92 216 -62 L201 -9 C198 3 178 1 179 -12Z
-   M172 18 A15 15 0 1 0 202 18 A15 15 0 1 0 172 18Z`,
+  // m
+  `M93 -40 Q111 -56 120 -41 Q140 -61 156 -42
+   C178 -65 204 -53 202 -24 L201 5 Q201 12 208 9
+   C219 6 214 27 195 30 Q172 34 173 12 L175 -13
+   C176 -30 161 -24 161 -9 L160 18 C160 34 133 36 133 20
+   L135 -12 C136 -29 121 -24 121 -9 L120 19
+   C120 35 90 36 91 19 L94 -19 C95 -29 83 -28 93 -40Z`,
 ];
 
-export const slurp: LabelDesign = {
+export const slurm: LabelDesign = {
   shape: { halfWidth: 2.47, halfHeight: 2.37, top: 0.59, bottom: 0.59 },
   fonts: [],
   paper: '#0085fc',
@@ -67,8 +66,8 @@ export const slurp: LabelDesign = {
       p.circle(x - r * 0.28, y - r * 0.34, r * 0.32, hologram('#ffffcd'));
     }
     p.at(0, 1, -0.16, 1, () => {
-      const swash = `M-174 98 C-189 59 -64 21 79 46 C153 59 207 59 201 36
-        Q198 29 194 28 L199 15 C236 22 229 66 185 73 C122 84 54 51 -43 76
+      const swash = `M-174 98 C-189 59 -64 21 79 46 C153 59 192 50 204 41
+        C227 29 234 64 185 73 C122 84 54 51 -43 76
         C-102 91 -159 134 -174 98Z`;
       p.line(swash, 8, outline);
       for (const path of letters) p.line(path, 8, outline);

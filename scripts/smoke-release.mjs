@@ -44,6 +44,7 @@ try {
   const slow = await visit('?quality=low');
   report('?quality=low', [...slow.problems, ...expect(slow, { api: 'webgpu', canvas: [960, 540] })]);
   report('switch drinks and draw on cold bottles', await testDrinks());
+  report('Slurm alias and post effects', await testPost());
   report('?profile', await testProfiler());
   for (const query of ['?dpr=0.5', '?dpr=1&scale=0.5']) {
     const half = await visit(query);
@@ -178,7 +179,7 @@ async function testDrinks() {
       ['Red wine', 'wine', false],
       ['Sparkling water', 'water', true],
       ['Pirate grog', 'grog', false],
-      ['Slurp', 'slurp', false],
+      ['Slurm', 'slurm', false],
       ['Cola', 'cola', true],
       ['Beer', 'beer', true],
     ]) {
@@ -204,6 +205,43 @@ async function testDrinks() {
     return errors;
   });
   return [...problems, ...browser.errors];
+}
+
+/** Exercise the real render path: the color controls must change pixels and reset. */
+async function testPost() {
+  const { problems } = await visit('?post&drink=slurp&quality=low');
+  const errors = await browser.evaluate(async () => {
+    const panel = document.querySelector('.post');
+    if (!panel || panel.hidden) return ['Missing post effects'];
+    const errors = [];
+    if (document.querySelector('.caption strong').textContent !== 'Slurm')
+      errors.push('Legacy drink link failed');
+    const canvas = document.querySelector('#app-canvas');
+    const copy = new OffscreenCanvas(48, 27).getContext('2d', { willReadFrequently: true });
+    const brightness = async () => {
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+      copy.drawImage(canvas, 0, 0, 48, 27);
+      const pixels = copy.getImageData(0, 0, 48, 27).data;
+      let total = 0;
+      for (let i = 1; i < pixels.length; i += 4) total += pixels[i];
+      return total / (48 * 27);
+    };
+    const original = await brightness();
+    panel.querySelector('.groups button:nth-child(2)').click();
+    const exposure = panel.querySelector('[name="exposure"]');
+    exposure.value = '0.2';
+    exposure.dispatchEvent(new Event('input'));
+    if ((await brightness()) > original * 0.8) errors.push('Exposure did not darken the image');
+    panel.querySelector('.bypass').click();
+    if ((await brightness()) < original * 0.8) errors.push('Bypass did not disable grading');
+    panel.querySelector('.restore').click();
+    if (exposure.value !== '1' || Math.abs((await brightness()) - original) > 10)
+      errors.push('Reset did not restore the image');
+    panel.querySelector('.dismiss').click();
+    if (!panel.hidden) errors.push('Panel did not close');
+    return errors;
+  });
+  return [...problems, ...errors, ...browser.errors];
 }
 
 /** Runs the whole test of the production profiler and reads what it wrote. */

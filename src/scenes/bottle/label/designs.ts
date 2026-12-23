@@ -1,7 +1,7 @@
 import { type FontName, family } from './fonts';
 import { grog } from './grog';
 import { type Color, foil, lacquer, type Pen, raised } from './pen';
-import { slurp } from './slurp';
+import { slurm } from './slurm';
 
 export interface LabelDesign {
   /** Half size of the paper and radius of its corners, cm. */
@@ -158,5 +158,5 @@ const fox: LabelDesign = {
   },
 };
 
-export const LABELS = { bear, toucan, whale, fox, grog, slurp };
+export const LABELS = { bear, toucan, whale, fox, grog, slurm };
 export type LabelName = keyof typeof LABELS;

@@ -54,6 +54,7 @@ export class CapMaterial extends THREE.NodeMaterial {
       const key = vec3(-0.57, 0.5, 0.65);
       const light = max(dot(n, key), 0).mul(0.8).add(0.36);
       const color = vec3(0).toVar();
+      const wear = smoothNoise(positionLocal.mul(vec3(16, 28, 16)));
       If(this.corkBase.greaterThan(0), () => {
         const seat = smoothstep(0, 0.16, positionLocal.y.sub(this.corkBase)).mul(0.5).add(0.5);
         color.assign(corkColor(positionLocal, this.paint.rgb).mul(light).mul(seat));
@@ -62,10 +63,13 @@ export class CapMaterial extends THREE.NodeMaterial {
           // Pigmented polypropylene: broad white highlights on the crests of the ribs.
           const sheen = pow(max(dot(n, key.add(v).normalize()), 0), 18).mul(0.21);
           const rim = pow(facing.oneMinus(), 4).mul(0.12);
-          color.assign(this.paint.mul(light).add(sheen).add(rim));
+          const rub = smoothstep(0.3, 0.56, wear).mul(0.065);
+          color.assign(this.paint.mul(light).add(sheen).add(rim).add(rub));
         })
         .Else(() => {
-          const metal = mix(this.paint, vec3(1), pow(float(1).sub(facing), 5));
+          // Small chips expose the tinplate, especially on the crests.
+          const bare = smoothstep(0.35, 0.58, wear.add(facing.oneMinus().mul(0.12)));
+          const metal = mix(this.paint, vec3(1), max(bare, pow(float(1).sub(facing), 5)));
           color.assign(roughStudio(reflect(v.negate(), n)).mul(metal));
         });
       return vec4(color, 1);

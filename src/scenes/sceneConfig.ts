@@ -132,8 +132,8 @@ export const DRINKS = {
     head: 0.6,
     film: 0.05,
     foamLife: 4,
-    bubbleSize: 0.07,
-    bubbleGaps: 0.5,
+    bubbleSize: 0.032,
+    bubbleGaps: 0.24,
     lace: 0,
     foamThin: '#b07a45',
     foamThick: '#e3c49b',
@@ -201,8 +201,8 @@ export const DRINKS = {
     head: 0.3,
     film: 0.12,
     foamLife: 6,
-    bubbleSize: 0.12,
-    bubbleGaps: 0.7,
+    bubbleSize: 0.038,
+    bubbleGaps: 0.26,
     lace: 0.6,
     foamThin: '#8d9440',
     foamThick: '#cdc98a',
@@ -211,8 +211,8 @@ export const DRINKS = {
     label: 'grog',
     magic: { swirl: 0.55, fumes: 1.1, fumesColor: '#9db84a', sizzle: 0.16, corroded: 0.16 },
   },
-  slurp: {
-    name: 'Slurp',
+  slurm: {
+    name: 'Slurm',
     liquidColor: '#4fc414',
     depth: 0.8,
     body: '#3cb400',
@@ -232,7 +232,7 @@ export const DRINKS = {
     foamThick: '#c4ff6a',
     chill: 0,
     drag: 1.6,
-    label: 'slurp',
+    label: 'slurm',
     magic: { glow: 1.3, swirl: 0.9, lumpy: 1, slime: 0.9, thickness: 0.75 },
   },
 } satisfies Record<string, Drink>;
@@ -240,8 +240,9 @@ export const DRINKS = {
 export type DrinkName = keyof typeof DRINKS;
 export const DRINK_NAMES = Object.keys(DRINKS) as DrinkName[];
 
-/** `?drink=beer|cola|water|wine|grog|slurp` */
+/** Keep links shared before the rename working. */
 export function askedDrink(): DrinkName {
   const asked = new URLSearchParams(window.location.search).get('drink');
+  if (asked === 'slurp') return 'slurm';
   return DRINK_NAMES.find((name) => name === asked) ?? 'beer';
 }

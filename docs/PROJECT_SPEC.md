@@ -9,7 +9,7 @@ Sei bottiglie di vetro o PET con liquido simulato, da trascinare, lanciare e scu
 | `backend` | `three-webgpu`, **solo WebGPU**: senza, si mostra un messaggio. Il liquido usa compute e atomics |
 | `shaderLanguage` | TSL |
 | `assetFormat` | GLB con Meshopt, generato da Baku (`assets/bottle/build.sh`) |
-| `colorPipeline` | HDR lineare → bloom → tone mapping `neutral` → AA → sRGB con dither |
+| `colorPipeline` | HDR lineare → bloom a piramide → tone mapping `neutral` → sRGB → SMAA → vignettatura e dither |
 | `allowedDependencies` | `three`, font `@fontsource/*` (OFL) per le etichette; in sviluppo anche `tweakpane` |
 | `goldenCheckUrl` | `/?fixTime=2.5&hideUi&dpr=1&quality=high`, e `quality=low` a 585×1266 per il telefono |
 
@@ -25,6 +25,7 @@ I valori estetici approvati sono in `src/scenes/sceneConfig.ts` (`LOOK`, `DRINKS
   3. interno della bottiglia tracciato in una texture (`prePasses`);
   4. scena e post.
 - Ogni voce è uno *stage* (`src/scenes/bottle/stages.ts`): si può misurare e spegnere dal profiler.
+- `?post` o **? → Post effects** apre il pannello opzionale per cambiare il post-processing durante la sessione.
 
 ## Livelli di qualità
 

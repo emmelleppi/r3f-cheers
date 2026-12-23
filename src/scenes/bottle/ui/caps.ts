@@ -48,8 +48,8 @@ const designs = {
       <path fill="#fff7d6" d="M-7 8v-6c-13-4-8-22 7-22S20-2 7 2v6Z"/>
       <path fill="#242634" d="M-10-9q9-2 8 5-9 5-8-5M10-9Q1-11 2-4q9 5 8-5M0-3l3 5h-6Z"/>`,
   },
-  slurp: {
-    name: 'Slurp!',
+  slurm: {
+    name: 'Slurm',
     kind: 'Slime soda',
     color: '#ce9aff',
     paper: '#7130be',

@@ -19,14 +19,14 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 - Solo three.js + WebGPU + Vite + TypeScript. Niente React, r3f, GLSL: shader e compute in TSL.
 - WebGPU obbligatorio: senza, si mostra un messaggio. Nessun fallback WebGL.
 - Risoluzione e qualità statiche, scelte all'avvio. Niente materiali PBR o luci di three, niente `mx_noise` nei fragment.
-- Birra e cola in vetro con corona metallica, acqua e Slurp! in PET con tappo a vite in plastica,
+- Birra e cola in vetro con corona metallica, acqua e Slurm in PET con tappo a vite in plastica,
   vino e Grog in vetro con solo sughero. Tappo sempre chiuso. Condensa e Draw solo su birra, cola e acqua.
 - Sei bevande in `src/scenes/sceneConfig.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale. Quattro vere e due di
-  fantasia: Pirate Grog (omaggio a Monkey Island: fumi, sfrigolio, etichetta corrosa) e Slurp! (omaggio allo Slurm di Futurama, che è
-  un marchio: nome e grafica sono originali). Quello che solo loro fanno sta in `magic`, spento nelle altre, dove costa meno dell'1% del frame.
+  fantasia: Pirate Grog (omaggio a Monkey Island: fumi, sfrigolio, etichetta corrosa) e Slurm (omaggio a Futurama, grafica originale).
+  Quello che solo loro fanno sta in `magic`, spento nelle altre.
 - Niente Rapier: pesava 1 MB per un solo corpo contro sei piani. Il corpo rigido è in `physics/body.ts`.
 - Etichette in inglese: Honey Bear (orso dorato), Toucan (lime), Little Whale (onde argentate),
-  Night Fox (volpe e luna in rame), Pirate Grog (brindisi in pixel art), Slurp! (scritta rosa su schizzo lime).
+  Night Fox (volpe e luna in rame), Pirate Grog (brindisi in pixel art), Slurm (scritta rosa su schizzo lime).
   Pochi testi e grandi: sul telefono l'etichetta è larga circa 90 px. Lo stesso disegno genera colore e finiture:
   R lamina, G vernice, R+G iridescenza, B rilievo. La texture delle finiture è lineare a metà risoluzione.
 - Vino: opaco, lo sfondo non deve passare, e niente condensa (un rosso non si serve freddo). `body` in `sceneConfig.ts` è il colore
@@ -41,7 +41,7 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm test`, `pnpm golden` (confronto al pixel, desktop e telefono), `pnpm smoke:release`,
 `pnpm bench`, `pnpm og:update`. `assets/bottle/build.sh` rigenera `public/bottle*.glb` con Baku, anche per singola bevanda (`assets/bottle/build.sh wine`).
 
-URL in produzione: `?profile`, `?stats`, `?quality=low|medium|high`, `?drink=beer|cola|water|wine|grog|slurp`, `?dpr`, `?scale`.
+URL in produzione: `?post`, `?profile`, `?stats`, `?quality=low|medium|high`, `?drink=beer|cola|water|wine|grog|slurm`, `?dpr`, `?scale`.
 Solo in sviluppo: `?debug` (Tweakpane), `?debug&particles` (particelle grezze), `?fixTime`, `?hideUi`.
 In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine.step(1/60)` avanzano a mano.
 
@@ -62,14 +62,15 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `physics/phone.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
 | `audio/sound.ts` | Colpi, sciabordio, frizzare, su `engine.audio` |
 | `ui/controls.ts`, `ui/controls.css`, `ui/caps.ts` | Comandi, guida e selettore delle bevande |
-| `label/designs.ts`, `label/grog.ts`, `label/slurp.ts` | Le etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
+| `ui/post.ts`, `ui/post.css` | Pannello di post-processing caricato su richiesta dalla guida o con `?post` |
+| `label/designs.ts`, `label/grog.ts`, `label/slurm.ts` | Le etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
 | `label/label.ts` | Etichetta incollata: canvas → texture, sagoma, davanti e retro |
 | `label/pen.ts`, `label/fonts.ts` | Disegno, inchiostri e finiture, font scaricati da noi |
 | `fluid/grid.ts`, `fluid/fill.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle nel worker `fill.worker.ts` |
 | `fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
 | `fluid/head.ts` | Vita della testa di schiuma: cresce scuotendo, poi si riassorbe |
 | `fluid/rest.ts` | Bottiglia ferma: smorza le increspature, poi il liquido dorme (nessun passo di simulazione) |
-| `fluid/surface.ts` | Texture 3D liscia (riempimento, schiuma) per il rendering |
+| `fluid/surface.ts` | Texture 3D per il rendering (riempimento, schiuma, colorante della Slurm trasportato dal flusso) |
 | `fluid/probe.ts` | Baricentro e volume del liquido riletti dalla CPU |
 | `effects/bubbles.ts` | Bollicine; `grid` dice a ogni cella quale bolla contiene |
 | `effects/condensation.ts` | Gocce e appannamento sulla superficie srotolata |
@@ -77,6 +78,7 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `effects/puddle.ts` | Acqua sul pavimento: aloni, scie, schizzi |
 | `effects/caustics.ts` | Ombra e caustiche: raggi dalla luce attraverso la bottiglia |
 | `materials/noise.ts` | Rumore precalcolato in texture |
+| `materials/wear.ts` | Micrograffi sul corpo della bottiglia |
 | `materials/trace.ts` | Tracciamento del raggio attraverso vetro, liquido, aria, bolle, schiuma |
 | `materials/glass.ts` | Superficie esterna: riflessi, gocce, appannamento sopra l'interno tracciato |
 | `materials/cap.ts` | Tappo |
@@ -102,8 +104,8 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 - **Schiuma:** `fluid/head.ts` decide quanta deve essercene e il solver insegue (`foamRoom`, `foamFeed`, `foamCollapse`). Senza,
   si alimenta da sola: in qualità alta l'intera bottiglia diventa spuma per sempre. Provare i cambi su tutti i livelli, scuotendo
   e poi aspettando 30 s: deve riassorbirsi fino a un velo.
-- Aspetto della schiuma, ricavato da foto: crema opaca con bolle sotto il mezzo millimetro (birra), rete più grossa che lascia
-  vedere il liquido (cola). Non disegnare bolle una per una: per essere visibili sarebbero enormi. Una sola lettura di rumore per passo.
+- Schiuma: crema opaca sulla birra, grana fine e poco contrastata su cola e Grog (0,32 e 0,38 mm).
+  Non disegnare bolle una per una: per essere visibili sarebbero enormi. Una sola lettura di rumore per passo.
 - **Riposo:** dopo 1.5 s senza spinte cresce lo smorzamento, dopo 7 s il liquido non viene più simulato, se la schiuma è al velo.
   Ogni nuova causa di movimento deve passare da `Rest`, o non lo sveglia. A riposo il vino deve essere immobile al pixel.
 - Le particelle che stanno per atterrare trovano liquido fermo a metà passo: senza la correzione in `gridToParticles` restano

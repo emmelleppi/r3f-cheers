@@ -105,7 +105,7 @@ export class SoundEngine {
     this.wash.filter.frequency.setTargetAtTime(300 + slosh * 420, now, 0.06);
     this.splash.gain.gain.setTargetAtTime(slosh ** 2.6 * 0.045, now, 0.04);
     this.splash.filter.frequency.setTargetAtTime(1000 + slosh * 1300, now, 0.06);
-    this.hiss.gain.setTargetAtTime(fizz * 0.5, now, 0.12);
+    this.hiss.gain.setTargetAtTime(fizz * 0.025, now, 0.12);
     // The gurgle of water comes from air pockets closing: short notes that rise in pitch.
     const expected = slosh ** 1.3 * 70 * delta;
     for (let left = expected; left > 0; left--) if (Math.random() < left) this.gurgle(slosh);

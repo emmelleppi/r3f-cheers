@@ -89,14 +89,17 @@ export class Label {
   }
 
   private readonly paper = uniform(new THREE.Vector2());
+  readonly wearOffset = uniform(0);
 
   setBottle(name: BottleName): void {
     const { outer, label } = profiles[name];
+    this.wearOffset.value = Object.keys(profiles).indexOf(name) * 0.171;
     this.paper.value.set(wallRadius(outer, label), label);
   }
 
   /** Position on the paper in cm, from its centre. */
-  private readonly place = (p: Vec3) => vec2(atan(p.x, p.z).mul(this.paper.x), p.y.sub(this.paper.y));
+  private readonly place = (p: Vec3, angle = atan(p.x, p.z)) =>
+    vec2(angle.mul(this.paper.x), p.y.sub(this.paper.y));
 
   /** Distance in cm from the edge of the paper for a point on the outer surface, negative on the paper. */
   private readonly distance = Fn(([p, at]: [Vec3, Vec2]) => {
@@ -115,7 +118,8 @@ export class Label {
 
   /** R: foil, G: spot varnish, both: iridescent film. B: raised ink. */
   front(p: Vec3, normal: Vec3, view: Vec3) {
-    const at = this.place(p).toVar();
+    const angle = atan(p.x, p.z).toVar();
+    const at = this.place(p, angle).toVar();
     const distance = this.distance(p, at).toVar();
     const coverage = smoothstep(0.012, -0.012, distance).toVar();
     // Both mipmapped reads and screen derivatives need uniform control flow.
@@ -156,8 +160,11 @@ export class Label {
         ink.assign(mix(ink, vec3(0.05, 0.022, 0.008), burnt.mul(0.85)));
       });
       ink.mulAssign(grain.mul(0.055).add(1).mul(edge));
+      // Fraying exposes the fibre on the cut edge, leaving the lettering alone.
+      const fray = smoothstep(0.075, 0, within).mul(smoothstep(0.13, 0.45, grain));
+      ink.assign(mix(ink, vec3(0.74, 0.64, 0.49), fray.mul(0.28)));
     });
-    return { ink, coverage };
+    return { ink, coverage, angle };
   }
 
   /** The glued side, seen through the bottle. */

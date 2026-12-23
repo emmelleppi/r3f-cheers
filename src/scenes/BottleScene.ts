@@ -20,6 +20,7 @@ import { CapMaterial } from '@bottle/materials/cap';
 import { createGlassMaterial } from '@bottle/materials/glass';
 import { disposeNoise } from '@bottle/materials/noise';
 import { absorption, BottleOptics } from '@bottle/materials/trace';
+import { createWearMap } from '@bottle/materials/wear';
 import { PhoneMotion } from '@bottle/physics/phone';
 import { BottlePointer } from '@bottle/physics/pointer';
 import { MotionAverage, PhysicsWorld, STEP } from '@bottle/physics/world';
@@ -286,7 +287,8 @@ export class BottleScene implements SceneController {
         this.condensation,
         this.label,
         this.cap,
-        this.optics.wallIndex
+        this.optics.wallIndex,
+        disposer.add(createWearMap())
       )
     );
     disposer.add(this.cap);
@@ -379,7 +381,7 @@ export class BottleScene implements SceneController {
     const { engine, physics, probe } = this;
     const { camera } = this.backend.cameraRig;
     this.pointer = new BottlePointer(engine.canvas, camera, meshes, physics, this.condensation);
-    if (!engine.settings.hideUi) this.controls = createControls(this);
+    if (!engine.settings.hideUi) this.controls = createControls(this, this.backend);
 
     physics.onKnock = (speed, height) => {
       const { cap, closure } = profiles[state.drink];
@@ -405,6 +407,7 @@ export class BottleScene implements SceneController {
       label: 'liquid',
       run: () => {
         this.syncState(1);
+        this.surface.prepare(0, this.optics.lumpy.value > 0);
         this.solver.prepare(STEP);
         this.stages.liquid.submit();
         for (let i = 0; i < 12; i++) renderer.compute(this.surface.passes as THREE.ComputeNode[]);
@@ -524,6 +527,7 @@ export class BottleScene implements SceneController {
     this.time -= wanted * STEP;
     const steps = Math.min(wanted, MAX_STEPS);
     const { rest } = this;
+    const waking = rest.asleep;
     if (steps > 0) {
       this.motion.reset();
       for (let i = 0; i < steps; i++) this.stepPhysics();
@@ -534,7 +538,10 @@ export class BottleScene implements SceneController {
     this.syncState(1 - Math.exp(-7.7 * dt));
     this.place();
 
-    if (stages.liquid.enabled && !rest.asleep) batch.push(...this.surface.passes);
+    if (stages.liquid.enabled && !rest.asleep) {
+      this.surface.prepare(steps * STEP, this.optics.lumpy.value > 0, waking);
+      batch.push(...this.surface.passes);
+    }
     this.run(stages.bubbles, tick, dt, this.bubbles);
     if (this.condensation.amount.value > 0) this.run(stages.condensation, tick, dt, this.condensation);
     this.run(stages.lace, tick, dt, this.lace);
@@ -549,6 +556,10 @@ export class BottleScene implements SceneController {
     if (stages.probe.isDue(tick, dt) && !rest.asleep) this.add(stages.probe);
 
     this.optics.time.value += dt;
+    if (this.optics.swirl.value > 0) {
+      const agitation = this.optics.lumpy.value * Math.min(1, this.fizz + this.slosh);
+      this.surface.driftClouds(dt, this.optics.surfaceUp.value, agitation);
+    }
     const sizzle = Math.min(1, this.fizz * this.bubbles.amount.value + this.magic.sizzle);
     this.sound.update(this.slosh, sizzle, dt);
     this.slosh *= Math.exp(-7 * dt);

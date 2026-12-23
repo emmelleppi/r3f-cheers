@@ -141,7 +141,7 @@ export class BottleOptics {
         light.mulAssign(exp(this.glassAbsorption.mul(stride.negate())));
       }).ElseIf(medium.equal(LIQUID), () => {
         const glow = this.liquidGlow.mul(stride).toVar();
-        if (options.toWorld) this.shapeGlow(q, glow);
+        if (options.toWorld) this.shapeGlow(q, nextContent.z, glow);
         color.addAssign(light.mul(glow));
         light.mulAssign(exp(this.liquidAbsorption.mul(stride.negate())));
         if (options.toWorld) this.shadeFoam(q, nextContent.y, stride, light, color, options.toWorld);
@@ -237,14 +237,16 @@ export class BottleOptics {
   }
 
   /** Makes the light of a cloudy liquid uneven. */
-  private shapeGlow(p: Vec3, glow: Vec3): void {
+  private shapeGlow(p: Vec3, dye: Float, glow: Vec3): void {
     If(this.swirl.greaterThan(0), () => {
-      const drift = vec3(this.time.mul(0.06), this.time.mul(-0.2), this.time.mul(0.05));
-      const noise = smoothNoise(p.mul(vec3(0.62, 0.45, 0.62)).add(drift)).toVar();
-      const clouds = noise.mul(1.6);
+      const noise = float(0).toVar();
+      If(this.lumpy.lessThan(1).or(this.liquid.calm.greaterThan(0)), () => {
+        noise.assign(this.liquid.clouds(p));
+      });
+      const pattern = mix(dye, noise, this.liquid.calm);
       // Lumps that shine in a darker syrup, and turn yellow where they are brightest.
-      const lumps = smoothstep(-0.02, 0.3, noise).mul(2.6).sub(0.75).toVar();
-      glow.mulAssign(mix(clouds, lumps, this.lumpy).mul(this.swirl).add(1));
+      const lumps = smoothstep(-0.02, 0.3, pattern).mul(2.6).sub(0.75).toVar();
+      glow.mulAssign(mix(noise.mul(1.6), lumps, this.lumpy).mul(this.swirl).add(1));
       glow.x.mulAssign(max(lumps, 0).mul(this.lumpy).add(1));
     });
   }
@@ -310,9 +312,8 @@ export class BottleOptics {
   }
 
   /**
-   * Foam as in photographs: beer makes a dense cream whose bubbles are too small to be told apart,
-   * cola a coarse net of bubbles that lets the dark liquid through. No bubble is modelled on its
-   * own: a sphere big enough to be seen would be far larger than the real ones.
+   * Foam as in photographs: beer makes a dense cream, cola a fine, more translucent froth.
+   * Individual spheres big enough to be seen would be far larger than the real ones.
    */
   private shadeFoam(
     p: Vec3,

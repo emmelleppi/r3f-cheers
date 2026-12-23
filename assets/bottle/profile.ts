@@ -343,7 +343,7 @@ export const profiles = {
     ],
   },
   // Space soda: a stack of blow-moulded rings below a wide, stepped screw top.
-  slurp: {
+  slurm: {
     closure: 'screw',
     label: 6,
     cap: [

@@ -528,6 +528,14 @@ export class CustomFftBloomNode extends THREE.Node {
   }
 
   override dispose(): void {
+    this.kernelRowCompute?.dispose();
+    this.kernelColCompute?.dispose();
+    this.rowForwardCompute?.dispose();
+    this.colConvInvCompute?.dispose();
+    this.rowInverseCompute?.dispose();
+    this.kernelRealPacked.value.dispose();
+    this.freqRG.value.dispose();
+    this.freqB.value.dispose();
     this.outputTexture.dispose();
     super.dispose();
   }

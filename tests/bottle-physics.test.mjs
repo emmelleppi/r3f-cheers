@@ -75,11 +75,11 @@ describe('PhysicsWorld', () => {
   it('lets the liquid shift the centre of mass further in the lighter PET bottles', () => {
     const physics = createWorld();
     const center = new THREE.Vector3(1, 6, 0);
-    for (const name of ['water', 'wine', 'slurp', 'beer']) {
+    for (const name of ['water', 'wine', 'slurm', 'beer']) {
       physics.setBottle(name);
       physics.setLiquid(250, center);
       const shift = physics.body.localCenter.x;
-      assert.equal(shift > 0.8, name === 'water' || name === 'slurp', name);
+      assert.equal(shift > 0.8, name === 'water' || name === 'slurm', name);
     }
   });
 

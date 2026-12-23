@@ -270,6 +270,7 @@ export class PostStack {
 
     // 1. Scene Pass + Dynamic MRT (normal only for GTAO/debug, velocity only for TRAA/debug)
     const scenePass = pass(this.scene, this.camera);
+    this.graphDisposables.push(scenePass);
     if (needNormalMrt || needVelocityMrt) {
       const mrtTargets: Record<string, THREE.Node> = { output };
       if (needNormalMrt) {
@@ -496,6 +497,7 @@ export class PostStack {
       } else {
         // SMAA 1x in perceptual sRGB space
         const smaaNode = smaa(preAARtt);
+        this.graphDisposables.push(smaaNode);
         const smaaTexNode = smaaNode.getTextureNode();
         aaNode = smaaTexNode as unknown as Vec4Node;
         aaTexObj = smaaTexNode.value;

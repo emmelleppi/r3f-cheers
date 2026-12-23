@@ -1,0 +1,150 @@
+.post {
+  position: absolute;
+  top: calc(var(--top) + var(--button) + 22px);
+  right: var(--right);
+  width: min(346px, 94vw);
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 168px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 3px solid;
+  border-radius: 24px;
+  padding: 14px 16px;
+  background: var(--cream);
+  box-shadow: 0 5px 0;
+  pointer-events: auto;
+  font-size: 14px;
+}
+
+.post header,
+.post .groups {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.post h2 {
+  margin-right: auto;
+  font:
+    400 20px / 1 Shrikhand,
+    Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+
+.post button {
+  background: transparent;
+  border: none;
+  padding: 0 6px;
+  min-height: 34px;
+  border-radius: 16px;
+}
+
+.post .dismiss {
+  background: var(--sun);
+  border: 2px solid;
+  width: 34px;
+  border-radius: 50%;
+  font: 700 22px / 1 system-ui;
+}
+
+.post .groups {
+  margin: 10px 0;
+  background: #efe7d5;
+  border-radius: 24px;
+  padding: 3px;
+}
+
+.post .groups button {
+  flex: 1;
+}
+
+.post button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.post fieldset {
+  min-width: 0;
+  border: none;
+}
+
+.post label {
+  display: grid;
+  grid-template-columns: 90px 1fr 44px;
+  gap: 6px;
+  align-items: center;
+  min-height: 40px;
+}
+
+.post input {
+  accent-color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  cursor: pointer;
+}
+
+.post output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.post select {
+  grid-column: 2 / -1;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1.5px solid;
+  border-radius: 12px;
+  padding: 5px;
+}
+
+.post label:has(:disabled) {
+  opacity: 0.48;
+}
+
+@media (max-width: 950px), (max-height: 570px) {
+  .post {
+    top: max(8px, env(safe-area-inset-top));
+    right: max(3vw, env(safe-area-inset-right));
+    max-height: 65dvh;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .post h2 {
+    font-size: 18px;
+  }
+  .post label {
+    min-height: 34px;
+  }
+  .post .groups {
+    margin: 4px 0;
+  }
+  .post .groups button {
+    min-height: 30px;
+  }
+  #controls:has(.post:not([hidden])) :is(.brand, .tools, .hint) {
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 600px) {
+  .post {
+    width: 94vw;
+  }
+  .post fieldset > div:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 16px;
+    margin-top: 8px;
+  }
+  .post label {
+    grid-template-columns: 1fr auto;
+    gap: 0;
+  }
+  .post input,
+  .post select {
+    grid-area: 2 / 1 / 3 / -1;
+    height: 30px;
+  }
+}

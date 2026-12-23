@@ -1,4 +1,5 @@
 import './controls.css';
+import type { ThreeWebGPUBackend } from '@backends/three-webgpu/ThreeWebGPUBackend';
 import type { Sound } from '@bottle/audio/sound';
 import { PhoneMotion } from '@bottle/physics/phone';
 import type { BottlePointer } from '@bottle/physics/pointer';
@@ -124,7 +125,8 @@ function instructions(motion: boolean) {
       <li>${capArt('beer')}<span><b>Pick a drink</b>Tap a bottle cap to switch drinks.</span></li>
       <li>${ICONS.draw}<span><b>Draw in the mist</b>Turn on Draw with beer, cola or water. Turn it off to grab again.</span></li>
       ${motion ? `<li>${ICONS.shake}<span><b>Shake your phone</b>Enable Shake to tilt the bottle with your phone.</span></li>` : ''}
-    </ul>`;
+    </ul>
+    <button class="tool effects" type="button">Post effects</button>`;
   const close = tool('Close', 'close');
   close.addEventListener('click', () => dialog.close());
   dialog.append(close);
@@ -143,7 +145,7 @@ function instructions(motion: boolean) {
 }
 
 /** The scene remains interactive between controls. Only the help dialog traps focus. */
-export function createControls(app: ControlTargets) {
+export function createControls(app: ControlTargets, backend: ThreeWebGPUBackend) {
   const { pointer, sound, phone, physics } = app;
   const bar = document.createElement('div');
   bar.id = 'controls';
@@ -233,6 +235,26 @@ export function createControls(app: ControlTargets) {
     help
   );
   document.body.append(bar);
+  let panel: HTMLElement | undefined;
+  const showPost = async () => {
+    dialog.close();
+    try {
+      const { postPanel } = await import('./post');
+      if (!bar.isConnected) return;
+      if (!panel) {
+        panel = postPanel(backend, () => help.focus());
+        bar.append(panel);
+      }
+      dismiss();
+      panel.hidden = false;
+      panel.querySelector('button')?.focus({ preventScroll: true });
+    } catch (error) {
+      console.error('Could not open post effects', error);
+      notify('Couldn’t load post effects. Please try again.');
+    }
+  };
+  dialog.querySelector('.effects')!.addEventListener('click', showPost);
+  if (new URLSearchParams(location.search).has('post')) void showPost();
   return {
     updateDraw,
     remove() {

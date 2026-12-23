@@ -1,4 +1,5 @@
 import type { Disposer } from '@bottle/disposer';
+import { smoothNoise } from '@bottle/materials/noise';
 import {
   abs,
   clamp,
@@ -11,6 +12,7 @@ import {
   max,
   mix,
   Return,
+  smoothstep,
   texture3D,
   textureStore,
   uniform,
@@ -18,14 +20,19 @@ import {
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import { CELLS, cellCoord, cellIndex, H, NX, NY, NZ, onBorder, toTexture } from './grid';
+import { CELLS, cellCoord, cellIndex, H, NX, NY, NZ, onBorder, origin, toTexture } from './grid';
 import type { FluidSolver } from './solver';
 
-/** Smooth 3D texture of the liquid for the renderer. r: fill, 0.5 at the surface. g: foam. */
+/** Smooth 3D texture for the renderer. R: fill, 0.5 at the surface. G: foam. B: suspended dye. */
 export class LiquidSurface {
   private readonly map: THREE.Storage3DTexture;
   /** 0..1, averages over a longer time when the liquid is meant to be still. */
   readonly calm = uniform(0);
+  private readonly drift = uniform(new THREE.Vector3());
+  private readonly rise = uniform(new THREE.Vector3());
+  private readonly dt = uniform(0);
+  /** Negative for a clear liquid, zero to start with a fresh pattern. */
+  private readonly retain = uniform(-1);
   readonly passes: readonly THREE.ComputeNode[];
 
   constructor(solver: FluidSolver, disposer: Disposer) {
@@ -49,7 +56,32 @@ export class LiquidSurface {
         0,
         1
       );
-      history.element(instanceIndex).assign(mix(old, next, rate));
+      const value = mix(old, next, rate).toVar();
+      value.z.assign(0);
+      // Transport a passive dye in Slurm. Read last frame's texture here, before
+      // the blur pass replaces it. Velocity lives on the six faces of the cell.
+      If(this.retain.greaterThanEqual(0).and(cell.x.greaterThan(0.05)), () => {
+        const i = int(instanceIndex);
+        const p = vec3(cellCoord(instanceIndex)).add(0.5).mul(H).add(origin).toVar();
+        const opposite = vec3(
+          solver.velocity.element(i.add(1)).x,
+          solver.velocity.element(i.add(NX)).y,
+          solver.velocity.element(i.add(NX * NY)).z
+        );
+        // The bright syrup also rises through darker regions as bubbles form.
+        const lift = smoothstep(-0.15, 0.2, old.z);
+        const step = solver.velocity
+          .element(i)
+          .xyz.add(opposite)
+          .mul(0.5)
+          .mul(this.dt)
+          .add(this.rise.mul(lift));
+        const source = this.sample(p.sub(step)).toVar();
+        // Renew detail lost to interpolation, and seed newly wetted cells.
+        const keep = this.retain.mul(smoothstep(0.1, 0.55, source.x));
+        value.z.assign(mix(this.clouds(p), source.z, keep));
+      });
+      history.element(instanceIndex).assign(value);
     })().compute(CELLS) as THREE.ComputeNode;
 
     const blur = Fn(() => {
@@ -69,15 +101,36 @@ export class LiquidSurface {
         }
       }
       const value = sum.xy.div(max(sum.z, 1e-5));
-      textureStore(this.map, c, vec4(value, 0, 1)).toWriteOnly();
+      // Blurring dye every frame would erase the swirls in a few steps.
+      textureStore(this.map, c, vec4(value, history.element(instanceIndex).z, 1)).toWriteOnly();
     })().compute(CELLS) as THREE.ComputeNode;
 
     this.passes = [disposer.add(settle), disposer.add(blur)];
   }
 
-  /** x: fill, y: foam at a point in the bottle's frame. */
-  sample = (p: THREE.Node<'vec3'>): THREE.Node<'vec2'> =>
-    texture3D(this.map, toTexture(p)).level(int(0)).xy as unknown as THREE.Node<'vec2'>;
+  prepare(delta: number, dye: boolean, reset = false): void {
+    this.dt.value = delta;
+    if (!dye) this.retain.value = -1;
+    else this.retain.value = reset || this.retain.value < 0 ? 0 : Math.exp(-0.85 * delta);
+  }
+
+  // Carry the source of fresh detail too. Otherwise diffusion constantly restores
+  // the same bright spots, particularly against the nearly stationary side wall.
+  driftClouds(dt: number, up: THREE.Vector4, agitation: number): void {
+    const height = (0.44 + 3 * agitation) * dt;
+    const rise = this.rise.value.set(up.x * height, up.y * height, up.z * height);
+    const drift = this.drift.value;
+    drift.x += 0.06 * dt - 0.62 * rise.x;
+    drift.y -= 0.45 * rise.y;
+    drift.z += 0.05 * dt - 0.62 * rise.z;
+  }
+
+  clouds(p: THREE.Node<'vec3'>) {
+    return smoothNoise(p.mul(vec3(0.62, 0.45, 0.62)).add(this.drift));
+  }
+
+  sample = (p: THREE.Node<'vec3'>): THREE.Node<'vec3'> =>
+    texture3D(this.map, toTexture(p)).level(int(0)).xyz as unknown as THREE.Node<'vec3'>;
 
   /** Points out of the liquid. */
   normal = Fn(([p]: [THREE.Node<'vec3'>]) => {

@@ -330,6 +330,13 @@
   --button: 42px;
 }
 
+.guide .effects {
+  margin-top: 20px;
+  width: 100%;
+  background: var(--sun);
+  height: 42px;
+}
+
 @media (max-width: 880px), (max-height: 570px) {
   #controls {
     --pad: clamp(14px, 4.5vw, 28px);
