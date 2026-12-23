@@ -34,8 +34,10 @@ export class Rest {
     this.asleep = settled && this.time > SLEEP;
   }
 
-  private wake(motion: FrameMotion): void {
+  wake(motion: FrameMotion): void {
     this.time = 0;
+    this.calm = 0;
+    this.asleep = false;
     this.gravity.copy(motion.gravity);
   }
 }

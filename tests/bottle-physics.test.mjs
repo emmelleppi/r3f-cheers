@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { createServer } from 'vite';
+import { outerProfile, profiles } from '../assets/bottle/profile.ts';
 
 let vite;
 let THREE;
@@ -32,6 +33,56 @@ function run(physics, seconds, each) {
 }
 
 describe('PhysicsWorld', () => {
+  it('keeps the matched body and closure above the floor as the bottle tips', async () => {
+    const { RigidBody } = await vite.ssrLoadModule('/src/scenes/bottle/physics/body.ts');
+    const body = new RigidBody();
+    for (const [name, profile] of Object.entries(profiles)) {
+      body.setBottle(name);
+      const wall = [...outerProfile(name), ...profile.cap];
+      for (let deg = 0; deg <= 180; deg += 3) {
+        const angle = (deg * Math.PI) / 180;
+        const up = Math.cos(angle);
+        const height = body.clearance(up);
+        for (const [radius, y] of wall)
+          assert.ok(height + y * up - radius * Math.sin(angle) > -0.045, `${name} ${deg}`);
+      }
+    }
+  });
+
+  it('fits the same pour inside each bottle on a phone', async () => {
+    const { fill } = await vite.ssrLoadModule('/src/scenes/bottle/fluid/fill.ts');
+    const { DRINKS, LOOK } = await vite.ssrLoadModule('/src/scenes/sceneConfig.ts');
+    let count;
+    for (const [name, drink] of Object.entries(DRINKS)) {
+      const { seeds, open } = fill({
+        name,
+        cell: 0.24,
+        particlesPerCell: 2,
+        head: drink.head,
+        level: LOOK.level,
+        count,
+      });
+      count ??= seeds.length / 4;
+      assert.equal(seeds.length, 4 * count, name);
+      assert.ok(
+        open.every((f) => f >= 0 && f <= 1),
+        name
+      );
+      const top = profiles[name].inner.at(-1)[1];
+      for (let i = 0; i < seeds.length; i += 4) assert.ok(seeds[i + 1] < top, name);
+    }
+  });
+  it('lets the liquid shift the centre of mass further in the lighter PET bottles', () => {
+    const physics = createWorld();
+    const center = new THREE.Vector3(1, 6, 0);
+    for (const name of ['water', 'wine', 'slurp', 'beer']) {
+      physics.setBottle(name);
+      physics.setLiquid(250, center);
+      const shift = physics.body.localCenter.x;
+      assert.equal(shift > 0.8, name === 'water' || name === 'slurp', name);
+    }
+  });
+
   it('stands still, and the liquid feels plain gravity', () => {
     const physics = createWorld();
     const pose = run(physics, 2);
@@ -67,6 +118,15 @@ describe('PhysicsWorld', () => {
 });
 
 describe('ComputeStage', () => {
+  it('refreshes a changed bottle immediately and resumes the normal schedule', async () => {
+    const { ComputeStage } = await vite.ssrLoadModule('/src/scenes/bottle/stages.ts');
+    const stage = new ComputeStage('lace', 'Lace', [], null, 4, 1);
+    stage.dirty = true;
+    assert.equal(stage.isDue(2, 0.01), true);
+    assert.equal(stage.isDue(3, 0.01), false);
+    assert.equal(stage.isDue(5, 0.01), true);
+  });
+
   it('spreads its runs over the frames and accumulates the time in between', async () => {
     const { ComputeStage } = await vite.ssrLoadModule('/src/scenes/bottle/stages.ts');
     const stage = new ComputeStage('lace', 'Lace', [], null, 4, 1);

@@ -2,7 +2,7 @@ import type { Disposer } from '@bottle/disposer';
 import type { LiquidSurface } from '@bottle/fluid/surface';
 import { cells, smoothNoise } from '@bottle/materials/noise';
 import { QUALITY } from '@bottle/quality';
-import { HEIGHT, innerProfile } from '@profile';
+import { type BottleName, HEIGHT, innerProfile, wallRadius } from '@profile';
 import {
   atan,
   clamp,
@@ -39,20 +39,11 @@ const LOWEST = 1.4;
 const TAU = Math.PI * 2;
 
 /** Radius of the cavity at height y, on the side wall. */
-function innerRadii(): Float32Array {
-  const wall = innerProfile().filter(
-    ([r, y], i, all) => y > 0.72 && r > 1 && (i === 0 || y >= all[i - 1]![1])
+function innerRadii(name: BottleName): Float32Array {
+  const wall = innerProfile(name);
+  return Float32Array.from({ length: RADII }, (_, i) =>
+    wallRadius(wall, Math.max(1, (i / (RADII - 1)) * HEIGHT))
   );
-  return Float32Array.from({ length: RADII }, (_, i) => {
-    const y = (i / (RADII - 1)) * HEIGHT;
-    const k = Math.max(
-      1,
-      wall.findIndex((point) => point[1] >= y)
-    );
-    const [ar, ay] = wall[k - 1]!;
-    const [br, by] = wall[k]!;
-    return ar + (br - ar) * Math.min(1, Math.max(0, (y - ay) / Math.max(1e-6, by - ay)));
-  });
 }
 
 /** Foam that stays stuck to the inside of the glass when the liquid goes down, and slowly slides and breaks up. */
@@ -65,14 +56,18 @@ export class Lace {
   private readonly map: THREE.StorageTexture;
   readonly passes: readonly THREE.ComputeNode[];
 
-  constructor(surface: LiquidSurface, disposer: Disposer) {
-    const filmBuffer = disposer.buffer(instancedArray(WIDTH * ROWS, 'float'));
+  private readonly radii;
+  private readonly film;
+  constructor(surface: LiquidSurface, disposer: Disposer, name: BottleName) {
+    this.film = disposer.buffer(instancedArray(WIDTH * ROWS, 'float'));
+    const filmBuffer = this.film;
     this.map = disposer.add(new THREE.StorageTexture(WIDTH, ROWS));
     this.map.type = THREE.HalfFloatType;
     this.map.wrapS = THREE.RepeatWrapping;
     this.map.minFilter = this.map.magFilter = THREE.LinearFilter;
     this.map.generateMipmaps = false;
-    const radii = disposer.buffer(instancedArray(innerRadii(), 'float'));
+    this.radii = disposer.buffer(instancedArray(innerRadii(name), 'float'));
+    const radii = this.radii;
 
     const pass = Fn(() => {
       const i = int(instanceIndex);
@@ -107,6 +102,13 @@ export class Lace {
       textureStore(this.map, uvec2(x.toUint(), row.toUint()), vec4(value, 0, 0, 1)).toWriteOnly();
     })().compute(WIDTH * ROWS) as THREE.ComputeNode;
     this.passes = [disposer.add(pass)];
+  }
+
+  setBottle(name: BottleName): void {
+    this.radii.value.array.set(innerRadii(name));
+    this.radii.value.needsUpdate = true;
+    this.film.value.array.fill(0);
+    this.film.value.needsUpdate = true;
   }
 
   prepare(delta: number): void {

@@ -32,20 +32,8 @@ import {
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import {
-  buildOpenness,
-  CELLS,
-  cellCoord,
-  cellIndex,
-  H,
-  NX,
-  NY,
-  NZ,
-  ORIGIN,
-  onBorder,
-  seedParticles,
-  toGrid,
-} from './grid';
+import type { Fill } from './fill';
+import { CELLS, cellCoord, cellIndex, H, NX, NY, NZ, ORIGIN, onBorder, toGrid } from './grid';
 
 type Float = THREE.Node<'float'>;
 type Vec3 = THREE.Node<'vec3'>;
@@ -68,9 +56,6 @@ const unit = (axis: number) => ivec3(axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axi
 export const FOAM_SWELL = 1.5;
 
 export interface SolverOptions {
-  level: number;
-  /** Centimetres of it that start as foam. */
-  head: number;
   particlesPerCell: number;
   pressureIterations: number;
 }
@@ -127,8 +112,7 @@ export class FluidSolver {
   /** Every pass of one step, in order. */
   readonly passes: readonly THREE.ComputeNode[];
 
-  constructor(options: SolverOptions, disposer: Disposer) {
-    const seeds = seedParticles(options.level, options.particlesPerCell, options.head);
+  constructor(options: SolverOptions, disposer: Disposer, { seeds, open }: Fill) {
     this.count = seeds.length / 4;
     this.restDensity = options.particlesPerCell;
 
@@ -143,7 +127,7 @@ export class FluidSolver {
     this.cells = buffer(instancedArray(CELLS, 'vec4'));
     this.pressure = buffer(instancedArray(CELLS, 'float'));
     this.inverse = buffer(instancedArray(CELLS, 'float'));
-    this.open = buffer(instancedArray(buildOpenness(), 'vec4'));
+    this.open = buffer(instancedArray(open, 'vec4'));
     this.layerSums = buffer(instancedArray(NY * 3, 'int')).toAtomic();
     this.layers = buffer(instancedArray(NY, 'vec4'));
 
@@ -169,6 +153,17 @@ export class FluidSolver {
     }
     this.passes = [...before, ...solve, ...after];
     for (const pass of [...before, ...columns, ...sweep, ...after]) disposer.add(pass);
+  }
+
+  refill({ seeds, open }: Fill): void {
+    this.positions.value.array.set(seeds);
+    this.positions.value.needsUpdate = true;
+    this.open.value.array.set(open);
+    this.open.value.needsUpdate = true;
+    for (const { value } of [this.velocities, this.affine, this.pressure, this.foamSource]) {
+      value.array.fill(0);
+      value.needsUpdate = true;
+    }
   }
 
   setMotion(motion: FrameMotion): void {

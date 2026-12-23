@@ -11,10 +11,10 @@ importers:
       '@fontsource/abril-fatface':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource/chango':
+      '@fontsource/fredoka':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource/fredoka':
+      '@fontsource/jersey-10':
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/josefin-sans':
@@ -134,11 +134,11 @@ packages:
   '@fontsource/abril-fatface@5.3.1':
     resolution: {integrity: sha512-YpdrHgEDl2vhUW5hfylpkHvqzAAchMdVEIp8vUm4OGMsSW+CoIM8Mkv9W09O2WkSTPleJ8VxDYlCnjyC6V3Faw==}
 
-  '@fontsource/chango@5.3.1':
-    resolution: {integrity: sha512-T2CJSlKmocnh3dBm92xEeQuq0DALu/foksRjOEr3I+2AtmevEJsPaBisZDkIjEsaKn9HbjA0zSft8OJ6jIg0AA==}
-
   '@fontsource/fredoka@5.3.1':
     resolution: {integrity: sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g==}
+
+  '@fontsource/jersey-10@5.3.1':
+    resolution: {integrity: sha512-tJhUYIMt3QXXpifrnu30Vd3INe4Pp6ReY8oNITJeNDXlyyN+BXGclkRDnvBHpfaMonF1LDol3uWXaNuYxii2Uw==}
 
   '@fontsource/josefin-sans@5.3.1':
     resolution: {integrity: sha512-wjzZhlR2KVpMXxNiWjF89TpAKiPbz6IRcpJE/7cb9qTb+t8l0dQdLodaLiuTcH5+z/TvqOIHbFIqu5CbuCNXRA==}
@@ -643,9 +643,9 @@ snapshots:
 
   '@fontsource/abril-fatface@5.3.1': {}
 
-  '@fontsource/chango@5.3.1': {}
-
   '@fontsource/fredoka@5.3.1': {}
+
+  '@fontsource/jersey-10@5.3.1': {}
 
   '@fontsource/josefin-sans@5.3.1': {}
 

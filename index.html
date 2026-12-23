@@ -36,7 +36,6 @@
     <meta name="twitter:description" content="A bottle of beer you can pick up, throw and shake, in WebGPU." />
     <meta name="twitter:image" content="https://cheers.emmelleppi.me/og-image.png" />
 
-    <link rel="preload" href="/bottle.glb" as="fetch" crossorigin />
     <link rel="preload" href="/bg.jpg" as="image" crossorigin />
 
     <!-- Inlined so it shows before anything else has loaded. The bottle has the outline of the real
@@ -47,7 +46,7 @@
         position: fixed; inset: 0; z-index: 50; container-type: size; overflow: hidden; background: #f4f2ee; transition: opacity 0.7s 0.1s, visibility 0.8s; }
       #preloader[data-drink='cola'] { --glass: #d5e8dc; --liquid: #54210f; --deep: #3d150a; --foam: #dfbd90; --cap: #cf3226; --head: 1; }
       #preloader[data-drink='water'] { --glass: #d3e9f0; --liquid: #a5d8ea; --deep: #86c6de; --foam: #eefafd; --cap: #3f86c4; --head: 0.15; }
-      #preloader[data-drink='wine'] { --glass: #b5cd97; --liquid: #74102a; --deep: #580a1f; --foam: #8f2340; --cap: #5a1022; --head: 0.15; }
+      #preloader[data-drink='wine'] { --glass: #a4b780; --liquid: #74102a; --deep: #580a1f; --foam: #8f2340; --cap: #c38c53; --head: 0.15; }
       #preloader[data-drink='grog'] { --glass: #ddd6ae; --liquid: #5f6f18; --deep: #46530f; --foam: #b9b974; --cap: #a4562a; --head: 0.8; }
       #preloader[data-drink='slurp'] { --glass: #d3f0d3; --liquid: #6fe61e; --deep: #2fae10; --foam: #b4ff52; --cap: #7b2fd6; --head: 0.5; }
       #preloader[data-state='ready'] { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -56,7 +55,8 @@
       .pour__shadow { position: absolute; left: -6%; right: -30%; bottom: calc(-0.35 * var(--cm)); height: calc(1 * var(--cm)); border-radius: 50%; background: #2b2a3018; }
       .pour__bottle { position: absolute; inset: 0; background: var(--glass); -webkit-mask: var(--shape) 0 0 / 100% 100% no-repeat; mask: var(--shape) 0 0 / 100% 100% no-repeat;
         --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 209'%3E%3Cpath d='M55.6 209.1L58.4 208.2L60.4 205.8L61.3 202.7L61.5 199.5L61.6 196.4L61.4 193.5L60.6 190.6L60.6 187.7L60.6 184.7L60.6 181.9L60.6 178.7L60.6 175.6L60.6 172.3L60.6 169.5L60.6 166.6L60.6 163.7L60.6 160.9L60.6 157.6L60.6 154.5L60.6 151.4L60.6 148.1L60.6 145.2L60.6 142.4L60.6 139.5L60.6 136.7L60.6 133.5L60.6 130.4L60.6 127.2L60.6 124.2L60.6 121.3L60.7 118.5L61.6 115.8L61.6 112.6L61.4 109.7L61.2 106.4L60.9 103.5L60.4 100.7L59.9 97.8L59.3 94.9L58.6 92.1L57.7 89.3L56.8 86.6L55.9 83.8L54.9 81.1L53.8 78.3L52.6 75.6L51.5 72.9L50.5 70.1L49.6 67.3L48.7 64.4L48 61.5L47.3 58.6L46.8 55.8L46.3 52.9L45.9 49.9L45.5 47L45.2 44.1L44.9 41.2L44.7 38.3L44.5 35.4L44.4 32.5L44.2 29.4L44.1 26.2L44 23.4L44 20.5L44.2 17.5L46.2 15.1L46.3 12.1L44.8 9.5L44.2 6.6L45.2 4L44.6 1L43.9 0.4L43.4 0.2L43 0L19 0L18.6 0.2L18.1 0.4L17.4 1L16.8 4L17.8 6.6L17.2 9.5L15.7 12.1L15.8 15.1L17.8 17.5L18 20.5L18 23.4L17.9 26.2L17.8 29.4L17.6 32.5L17.5 35.4L17.3 38.3L17.1 41.2L16.8 44.1L16.5 47L16.1 49.9L15.7 52.9L15.2 55.8L14.7 58.6L14 61.5L13.3 64.4L12.4 67.3L11.5 70.1L10.5 72.9L9.4 75.6L8.2 78.3L7.1 81.1L6.1 83.8L5.2 86.6L4.3 89.3L3.4 92.1L2.7 94.9L2.1 97.8L1.6 100.7L1.1 103.5L0.8 106.4L0.6 109.7L0.4 112.6L0.4 115.8L1.3 118.5L1.4 121.3L1.4 124.2L1.4 127.2L1.4 130.4L1.4 133.5L1.4 136.7L1.4 139.5L1.4 142.4L1.4 145.2L1.4 148.1L1.4 151.4L1.4 154.5L1.4 157.6L1.4 160.9L1.4 163.7L1.4 166.6L1.4 169.5L1.4 172.3L1.4 175.6L1.4 178.7L1.4 181.9L1.4 184.7L1.4 187.7L1.4 190.6L0.6 193.5L0.4 196.4L0.5 199.5L0.7 202.7L1.6 205.8L3.6 208.2L6.4 209.1Z'/%3E%3C/svg%3E"); }
-      .pour__fill { position: absolute; inset: 0; translate: 0 calc((20.9 - 11.9 * var(--progress, 0)) * var(--cm)); transition: translate 0.5s cubic-bezier(0.3, 0, 0.3, 1); }
+      /* bottle-outlines */
+      .pour__fill { position: absolute; inset: 0; translate: 0 calc((20.9 - var(--level, 11.9) * var(--progress, 0)) * var(--cm)); transition: translate 0.5s cubic-bezier(0.3, 0, 0.3, 1); }
       .pour__foam, .pour__liquid { position: absolute; left: 0; width: 200%; height: 100%; will-change: transform; }
       .pour__foam { top: calc(-1 * var(--head) * var(--cm)); background: var(--foam); --wave: calc(3.1 * var(--cm)); animation: drift 2.6s linear infinite reverse; }
       .pour__liquid { top: 0; background: linear-gradient(var(--liquid), var(--deep) 75%); --wave: calc(6.2 * var(--cm)); animation: drift 1.7s linear infinite; }
@@ -73,8 +73,20 @@
       .blob { position: absolute; width: var(--d); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; animation: pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
       @keyframes pop { from { transform: scale(0); } }
       .pour__label::after { counter-reset: count var(--count); content: counter(count); }
-      #preloader[data-drink='grog'] .pour__label { border-radius: 4%; color: #e4e63e; background: linear-gradient(transparent 12%, currentColor 12% 30%, #201d1c 30% 70%, currentColor 70% 88%, transparent 88%), repeating-linear-gradient(130deg, #201d1c 0 5%, currentColor 5% 10%); box-shadow: none; }
-      #preloader[data-drink='slurp'] .pour__label { --paper: #260637; --rule: #b7ecc3; border-radius: 11%; background: repeating-conic-gradient(#6413b4 0deg 15deg, var(--paper) 15deg 30deg); color: #c8ff23; }
+      #preloader[data-drink='grog'] .pour__label { --paper: #9cbdd3; --rule: #11132a; width: calc(4.45 * var(--cm)); height: calc(5.48 * var(--cm)); bottom: calc(2.71 * var(--cm)); border-radius: 2%; color: #121862; font-family: monospace; text-shadow: .06em .06em #ffdc36, .12em .12em #d83c73; }
+      #preloader[data-drink='slurp'] .pour__label { --paper: #0085fc; width: calc(4.5 * var(--cm)); height: calc(4.74 * var(--cm)); bottom: calc(3.08 * var(--cm)); border-radius: 12%; box-shadow: none; color: #ff84c3; }
+      #preloader[data-drink='slurp'] .pour__label::before { content: ''; position: absolute; inset: 14% 10%; background: #dbed37; border-radius: 40% 60% 48% 52%; rotate: -18deg; box-shadow: .09em .08em #063467; }
+      #preloader[data-drink='slurp'] .pour__label::after { rotate: -9deg; paint-order: stroke fill; -webkit-text-stroke: .09em #210e32; }
+      #preloader[data-drink='cola'] .pour { --level: 12.4; }
+      #preloader[data-drink='water'] .pour { --level: 12.6; }
+      #preloader[data-drink='wine'] .pour { --level: 14.5; }
+      #preloader[data-drink='grog'] .pour { --level: 11.5; }
+      #preloader:is([data-drink='water'],[data-drink='wine'],[data-drink='grog'],[data-drink='slurp']) .pour__cap { mask: none; border-radius: 12%; }
+      #preloader[data-drink='water'] .pour__cap { width: calc(2.64 * var(--cm)); height: calc(1.72 * var(--cm)); }
+      #preloader[data-drink='wine'] .pour__cap { top: calc(-.95 * var(--cm)); width: calc(1.76 * var(--cm)); height: calc(3.19 * var(--cm)); background: linear-gradient(var(--cap) 30%, #80703e 30%); }
+      #preloader[data-drink='grog'] .pour__cap { top: calc(3.17 * var(--cm)); width: calc(3.1 * var(--cm)); height: calc(1.85 * var(--cm)); background: #b98248; }
+      #preloader:is([data-drink='water'],[data-drink='slurp']) .pour__cap { background: repeating-linear-gradient(90deg, #0001 0 2%, transparent 2% 5%) var(--cap); }
+      #preloader[data-drink='slurp'] .pour__cap { top: calc(1.69 * var(--cm)); width: calc(4.15 * var(--cm)); height: calc(2.13 * var(--cm)); }
       @keyframes arrive { from { transform: translateY(6%) scale(0.92, 0.88); opacity: 0; } }
       @keyframes drift { to { transform: translateX(-50%); } }
       @keyframes rise { from { transform: translateY(calc(6 * var(--cm))) scale(0.5); } to { transform: translateY(0); opacity: 0; } }

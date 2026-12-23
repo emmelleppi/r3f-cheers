@@ -8,6 +8,8 @@ export class ComputeStage implements ProfileStage {
   perFrame: number;
   /** Seconds since the last run. */
   elapsed = 0;
+  /** Refresh a map after its source data changed, regardless of the staggered schedule. */
+  dirty = false;
 
   /** `offset` spreads the stages that run every few frames over different frames. */
   constructor(
@@ -24,7 +26,9 @@ export class ComputeStage implements ProfileStage {
   /** Whether it runs in this frame. When it does, `elapsed` covers all the time since the last run. */
   isDue(tick: number, delta: number): boolean {
     this.elapsed += delta;
-    return this.enabled && tick % this.every === this.offset % this.every;
+    if (!this.enabled || (!this.dirty && tick % this.every !== this.offset % this.every)) return false;
+    this.dirty = false;
+    return true;
   }
 
   submit(): void {

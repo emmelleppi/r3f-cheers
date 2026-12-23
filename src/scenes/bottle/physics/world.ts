@@ -1,12 +1,14 @@
+import { type BottleName, profiles } from '@profile';
 import * as THREE from 'three/webgpu';
 import { type Plane, RigidBody } from './body';
 
 export const STEP = 1 / 120;
 export const GRAVITY = 250;
 
-/** Grams, and grams * cm². */
+/** Approximate empty masses in grams, centre height in cm for a longneck. */
 const GLASS_MASS = 210;
-const GLASS_CENTER = 8.2;
+const PET_MASS = 26;
+const EMPTY_CENTER = 8.2;
 /** Seconds a fallen bottle lies still before it stands up again. */
 const PATIENCE = 1.4;
 /** The label faces the camera, turned a little to the side. */
@@ -39,13 +41,6 @@ interface Rise {
   readonly x: number;
 }
 
-/** Height the bottle's origin needs so that nothing goes below the floor. */
-function clearance(rotation: THREE.Quaternion): number {
-  const up = _up.set(0, 1, 0).applyQuaternion(rotation).y;
-  const side = Math.sqrt(Math.max(0, 1 - up * up));
-  return Math.max(3.05 * side, -21.15 * up + 1.5 * side, -9.8 * up + 3.05 * side);
-}
-
 export class PhysicsWorld {
   readonly motion: FrameMotion = {
     gravity: new THREE.Vector3(),
@@ -62,6 +57,8 @@ export class PhysicsWorld {
   onKnock: ((speed: number, height: number) => void) | null = null;
 
   private readonly body = new RigidBody();
+  private emptyMass = GLASS_MASS;
+  private heightScale = 1;
   private readonly planes: Plane[];
   private readonly left: Plane;
   private readonly right: Plane;
@@ -110,18 +107,27 @@ export class PhysicsWorld {
     return _up.set(0, 1, 0).applyQuaternion(this.body.rotation).y;
   }
 
+  setBottle(name: BottleName): void {
+    this.body.setBottle(name);
+    this.emptyMass = profiles[name].closure === 'screw' ? PET_MASS : GLASS_MASS;
+    this.heightScale = profiles[name].cap.at(-1)![1] / profiles.beer.cap.at(-1)![1];
+    this.calm = this.idle = 0;
+  }
+
   /** The liquid shifts the bottle's weight around as it moves. */
   setLiquid(mass: number, center: THREE.Vector3): void {
-    const total = GLASS_MASS + mass;
-    const glass = GLASS_MASS / total;
+    const total = this.emptyMass + mass;
+    const shell = this.emptyMass / total;
+    const shellCenter = EMPTY_CENTER * this.heightScale;
     const middle = _middle.set(
-      center.x * (1 - glass),
-      GLASS_CENTER * glass + center.y * (1 - glass),
-      center.z * (1 - glass)
+      center.x * (1 - shell),
+      shellCenter * shell + center.y * (1 - shell),
+      center.z * (1 - shell)
     );
-    const spread = (GLASS_MASS * mass) / total;
-    const side = GLASS_MASS * 38 + mass * 12 + spread * (GLASS_CENTER - center.y) ** 2;
-    this.body.setMass(total, middle, side, GLASS_MASS * 7.5 + mass * 1.2);
+    const spread = (this.emptyMass * mass) / total;
+    const side =
+      this.emptyMass * 38 * this.heightScale ** 2 + mass * 12 + spread * (shellCenter - center.y) ** 2;
+    this.body.setMass(total, middle, side, this.emptyMass * 7.5 + mass * 1.2);
   }
 
   /** Keeps the bottle inside the visible area. */
@@ -206,7 +212,8 @@ export class PhysicsWorld {
     const rotation = _rotation.copy(rise.rotation).slerp(UPRIGHT, s);
     const position = _point.copy(rise.position).lerp(_goal.set(rise.x, 0, 0), s);
     const hop = Math.sin(Math.PI * s) * 1.2;
-    position.y = Math.max(position.y, clearance(rotation)) + hop;
+    position.y =
+      Math.max(position.y, body.clearance(_up.set(0, 1, 0).applyQuaternion(rotation).y)) + hop;
 
     _goal.copy(body.localCenter).applyQuaternion(rotation).add(position);
     body.velocity.subVectors(_goal, body.center).divideScalar(STEP);

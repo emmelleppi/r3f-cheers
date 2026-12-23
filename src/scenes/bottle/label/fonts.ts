@@ -1,11 +1,11 @@
 import abril from '@fontsource/abril-fatface/files/abril-fatface-latin-400-normal.woff2?url';
-import chango from '@fontsource/chango/files/chango-latin-400-normal.woff2?url';
 import fredoka from '@fontsource/fredoka/files/fredoka-latin-600-normal.woff2?url';
+import jersey from '@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2?url';
 import josefin from '@fontsource/josefin-sans/files/josefin-sans-latin-700-normal.woff2?url';
 import lilita from '@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2?url';
 import shrikhand from '@fontsource/shrikhand/files/shrikhand-latin-400-normal.woff2?url';
 
-const FILES = { abril, chango, fredoka, josefin, lilita, shrikhand };
+const FILES = { abril, fredoka, jersey, josefin, lilita, shrikhand };
 
 export type FontName = keyof typeof FILES;
 

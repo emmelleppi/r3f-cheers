@@ -1,6 +1,6 @@
 import type { Condensation } from '@bottle/effects/condensation';
 import type { Label } from '@bottle/label/label';
-import { LIGHT, studio } from '@bottle/studio/studio';
+import { LIGHT, roughStudio, studio } from '@bottle/studio/studio';
 import {
   cameraPosition,
   cameraViewMatrix,
@@ -8,6 +8,7 @@ import {
   dot,
   Fn,
   float,
+  If,
   max,
   mix,
   modelWorldMatrix,
@@ -17,13 +18,16 @@ import {
   positionWorld,
   pow,
   reflect,
+  refract,
   screenUV,
   smoothstep,
+  sqrt,
   texture,
   vec3,
   vec4,
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { type CapMaterial, corkColor } from './cap';
 import { smoothNoise } from './noise';
 import { schlick } from './trace';
 
@@ -36,7 +40,9 @@ type Vec2 = THREE.Node<'vec2'>;
 export function createGlassMaterial(
   inside: THREE.Texture,
   water: Condensation,
-  label: Label
+  label: Label,
+  cap: CapMaterial,
+  wallIndex: THREE.Node<'float'>
 ): THREE.NodeMaterial {
   const material = new THREE.NodeMaterial();
   // Alpha is 0 outside the bottle's outline, dividing by it keeps blurred edges clean.
@@ -70,6 +76,30 @@ export function createGlassMaterial(
     const scatter = vec3(0.8, 0.86, 0.9).mul(facing.mul(0.6).add(0.45));
     seen.assign(mix(seen, scatter, fog.mul(grain.mul(0.16).add(0.13))));
 
+    // The cork's seated end is visible through the neck. Intersect it just here,
+    // outside the tracing loop, so it costs nothing along the rest of the bottle.
+    If(cap.corkBase.greaterThan(0).and(positionLocal.y.greaterThan(cap.plug.y.sub(0.5))), () => {
+      const ray = refract(v.negate(), flat, wallIndex.reciprocal());
+      const d = modelWorldMatrixInverse.mul(vec4(ray, 0)).xyz.toVar();
+      const a = max(dot(d.xz, d.xz), 0.0001);
+      const b = dot(positionLocal.xz, d.xz);
+      const c = dot(positionLocal.xz, positionLocal.xz).sub(cap.plug.x.mul(cap.plug.x));
+      const disc = b.mul(b).sub(a.mul(c)).toVar();
+      const t = b
+        .negate()
+        .sub(sqrt(max(disc, 0)))
+        .div(a)
+        .toVar();
+      const point = positionLocal.add(d.mul(t)).toVar();
+      const mask = smoothstep(0, 0.06, disc)
+        .mul(smoothstep(-0.02, 0.02, point.y.sub(cap.plug.y)))
+        .mul(smoothstep(0.27, 0.6, dot(flat, v)))
+        .mul(smoothstep(0.02, -0.02, point.y.sub(cap.corkBase)))
+        .mul(smoothstep(-0.02, 0, t));
+      const cork = corkColor(point, cap.paint.rgb).mul(facing.mul(0.43).add(0.18));
+      seen.assign(mix(seen, cork.mul(vec3(0.64, 0.8, 0.45)), mask));
+    });
+
     const { ink, coverage: paper } = label.front(positionLocal, flat, v);
     // Paper gets darker where it is damp.
     const damp = mist.mul(patchy).mul(0.1).oneMinus();
@@ -82,8 +112,23 @@ export function createGlassMaterial(
       .mul(drop)
       .mul(2.2);
 
-    const f = schlick(max(dot(n, v), 0), mix(float(0.043), float(0.025), drop)).toVar();
-    const reflected = studio(reflect(v.negate(), n))
+    const pet = wallIndex.greaterThan(1.55);
+    const f = schlick(
+      max(dot(n, v), 0),
+      mix(pet.select(float(0.049), float(0.043)), float(0.025), drop)
+    ).toVar();
+    const reflection = vec3(0).toVar();
+    If(pet, () => {
+      // Blow moulding leaves soft vertical ripples visible in the broad highlights.
+      const wave = smoothNoise(positionLocal.mul(vec3(3.2, 0.55, 3.2))).toVar();
+      const warped = n
+        .add(modelWorldMatrix.mul(vec4(wave.mul(0.044), wave.mul(0.018), 0, 0)).xyz)
+        .normalize();
+      reflection.assign(roughStudio(reflect(v.negate(), warped)).mul(0.8));
+    }).Else(() => {
+      reflection.assign(studio(reflect(v.negate(), n)));
+    });
+    const reflected = reflection
       .mul(fog.mul(0.55).oneMinus())
       .mul(paper.mul(drop.oneMinus()).mul(0.93).oneMinus());
     return vec4(seen.mul(f.oneMinus()).add(reflected.mul(f)).add(glint), 1);

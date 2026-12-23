@@ -8,6 +8,7 @@ import { Condensation } from '@bottle/effects/condensation';
 import { Lace } from '@bottle/effects/lace';
 import { Puddle } from '@bottle/effects/puddle';
 import { createParticleView } from '@bottle/fluid/debug';
+import type { Fill, Pour } from '@bottle/fluid/fill';
 import { CELLS } from '@bottle/fluid/grid';
 import { FoamHead } from '@bottle/fluid/head';
 import { LiquidProbe } from '@bottle/fluid/probe';
@@ -23,7 +24,7 @@ import { PhoneMotion } from '@bottle/physics/phone';
 import { BottlePointer } from '@bottle/physics/pointer';
 import { MotionAverage, PhysicsWorld, STEP } from '@bottle/physics/world';
 import { QUALITY, QUALITY_NAME, QUALITY_NAMES, switchQuality } from '@bottle/quality';
-import { disposeShape } from '@bottle/shape';
+import { disposeShape, setShape } from '@bottle/shape';
 import { ComputeStage, RenderStage } from '@bottle/stages';
 import { state } from '@bottle/state';
 import { Backdrop } from '@bottle/studio/backdrop';
@@ -31,6 +32,7 @@ import { type Behind, createFloor } from '@bottle/studio/floor';
 import { createControls } from '@bottle/ui/controls';
 import type { Engine } from '@core/Engine';
 import type { FrameContext, SceneController, SceneProfile, ViewportMetrics } from '@core/Types';
+import { profiles } from '@profile';
 import { dot, float, mix, screenUV, smoothstep, uniform, vec3 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { DRINKS, type Drink, type DrinkName, LOOK, type Magic, NO_MAGIC } from './sceneConfig';
@@ -85,6 +87,15 @@ export class BottleScene implements SceneController {
   readonly rest = new Rest();
   private readonly bottle = new THREE.Group();
   private readonly cap = new CapMaterial();
+  private readonly models = new Map<DrinkName, { outside: THREE.Mesh[]; inside: THREE.Mesh[] }>();
+  private readonly downloads = new Map<DrinkName, Promise<void>>();
+  private selection = 0;
+  private traced!: THREE.NodeMaterial;
+  private glass!: THREE.NodeMaterial;
+  private particles = false;
+  private readonly targets: THREE.Mesh[] = [];
+  private cancelFill?: () => void;
+  private initialFill?: Fill;
   /** Light that a shining drink sheds on what is around it, and where it comes from. */
   private readonly lamp = uniform(new THREE.Vector3());
   private readonly lampAt = uniform(new THREE.Vector3());
@@ -99,7 +110,7 @@ export class BottleScene implements SceneController {
   private label!: Label;
   private backdrop!: Backdrop;
   private floor!: THREE.Mesh;
-  private controls: HTMLElement | null = null;
+  private controls: ReturnType<typeof createControls> | null = null;
 
   /** The inside of the bottle is traced on its own, so the outer surface can blur and bend it. */
   private readonly inside = new THREE.Group();
@@ -136,7 +147,15 @@ export class BottleScene implements SceneController {
 
   preInit(): void {
     const { assets, settings } = this.engine;
-    this.backend.queueGltf(assets, 'bottle', `${settings.assetsBaseUrl}bottle.glb`, { weight: 1 });
+    assets.queue({
+      id: 'cavity',
+      weight: 2,
+      load: async () => {
+        const fill = await this.prepareFill(state.drink);
+        if (fill) this.initialFill = fill;
+      },
+    });
+    this.queueModel(state.drink);
     assets.queue({ id: 'fonts', weight: 1, load: () => Label.preload(DRINKS[state.drink].label) });
     assets.queue({
       id: 'wall',
@@ -145,10 +164,67 @@ export class BottleScene implements SceneController {
     });
   }
 
+  private queueModel(name: DrinkName): void {
+    const file = name === 'beer' ? 'bottle' : `bottle-${name}`;
+    this.backend.queueGltf(
+      this.engine.assets,
+      name,
+      `${this.engine.settings.assetsBaseUrl}${file}.glb`,
+      { weight: 1 }
+    );
+  }
+
+  /** Fetch only the selected bottle, in parallel with the worker preparing its contents. */
+  private async loadModel(name: DrinkName): Promise<void> {
+    const { assets } = this.engine;
+    if (assets.has(name)) return;
+    let task = this.downloads.get(name);
+    if (!task) {
+      this.queueModel(name);
+      task = assets.loadAll().finally(() => this.downloads.delete(name));
+      this.downloads.set(name, task);
+    }
+    await task;
+  }
+
+  /** Build the cut cells off the UI thread. A later selection supersedes the pending one. */
+  private prepareFill(name: DrinkName): Promise<Fill | null> {
+    this.cancelFill?.();
+    return new Promise((resolve, reject) => {
+      const worker = new Worker(new URL('./bottle/fluid/fill.worker.ts', import.meta.url), {
+        type: 'module',
+      });
+      const stop = () => {
+        worker.terminate();
+        this.cancelFill = undefined;
+      };
+      this.cancelFill = () => {
+        stop();
+        resolve(null);
+      };
+      worker.onmessage = ({ data }: MessageEvent<Fill>) => {
+        stop();
+        resolve(data);
+      };
+      worker.onerror = (event) => {
+        stop();
+        reject(new Error(event.message));
+      };
+      worker.postMessage({
+        name,
+        level: LOOK.level,
+        head: DRINKS[name].head,
+        cell: QUALITY.cell,
+        particlesPerCell: QUALITY.particlesPerCell,
+        count: this.solver?.count,
+      } satisfies Pour);
+    });
+  }
+
   init(): void {
     const { backend, disposer, engine } = this;
     const { renderer, scene, cameraRig } = backend;
-    const { level, camera, post } = LOOK;
+    const { camera, post } = LOOK;
 
     Object.assign(backend.defaultPostProfile, post);
     Object.assign(cameraRig, {
@@ -163,13 +239,15 @@ export class BottleScene implements SceneController {
     scene.backgroundNode = this.backdrop.color(screenUV);
 
     this.label = disposer.add(new Label(DRINKS[state.drink].label));
-    this.solver = new FluidSolver({ level, head: DRINKS[state.drink].head, ...QUALITY }, disposer);
+    setShape(this.initialFill!);
+    this.solver = new FluidSolver(QUALITY, disposer, this.initialFill!);
+    this.initialFill = undefined;
     this.foamHead.pour(DRINKS[state.drink]);
     this.surface = new LiquidSurface(this.solver, disposer);
     this.probe = disposer.add(new LiquidProbe(renderer, this.solver, disposer));
-    this.bubbles = new Bubbles(this.solver, this.surface, disposer);
-    this.condensation = new Condensation(this.solver, this.surface, disposer);
-    this.lace = new Lace(this.surface, disposer);
+    this.bubbles = new Bubbles(this.solver, this.surface, disposer, state.drink);
+    this.condensation = new Condensation(this.solver, this.surface, disposer, state.drink);
+    this.lace = new Lace(this.surface, disposer, state.drink);
     this.puddle = new Puddle(disposer);
     this.optics = new BottleOptics(this.surface, this.bubbles.grid, this.lace, this.label);
     this.caustics = new Caustics(this.optics, disposer);
@@ -181,48 +259,70 @@ export class BottleScene implements SceneController {
       const lamp = this.lamp.mul(float(30).div(dot(away, away).add(30)));
       return this.puddle.wet(this.backdrop.color(uv).mul(lit.add(lamp)), ground);
     };
-    const meshes = this.createMeshes(behind);
+    this.createMeshes(behind);
+    this.showBottle(state.drink);
     this.createStages();
-    this.connect(meshes);
+    this.connect(this.targets);
     this.setupDebugGui();
     this.queueWarmup();
   }
 
-  private createMeshes(behind: Behind): THREE.Mesh[] {
+  private createMeshes(behind: Behind): void {
     const { disposer } = this;
     const { scene } = this.backend;
-    const model = this.engine.assets.get<LoadedGltfAsset>('bottle').scene;
-    const part = (name: string) => unpack((model.getObjectByName(name) as THREE.Mesh).geometry);
-    const body = part('Glass');
-    const lettering = part('Lettering');
 
     this.floor = createFloor(behind);
     disposer.add(this.floor.geometry);
     disposer.add(this.floor.material as THREE.Material);
     scene.add(this.floor);
 
-    const traced = disposer.add(this.optics.createMaterial(behind));
-    this.inside.add(new THREE.Mesh(body, traced), new THREE.Mesh(lettering, traced));
+    this.traced = disposer.add(this.optics.createMaterial(behind));
     this.insideScene.add(this.inside);
     disposer.add(this.insideTarget);
 
-    const glass = disposer.add(
-      createGlassMaterial(this.insideTarget.texture, this.condensation, this.label)
+    this.glass = disposer.add(
+      createGlassMaterial(
+        this.insideTarget.texture,
+        this.condensation,
+        this.label,
+        this.cap,
+        this.optics.wallIndex
+      )
     );
     disposer.add(this.cap);
-    const meshes = [
-      new THREE.Mesh(body, glass),
-      new THREE.Mesh(lettering, glass),
-      new THREE.Mesh(part('Cap'), this.cap),
-    ];
-    this.bottle.add(...meshes);
+    this.particles =
+      this.engine.settings.debug && new URLSearchParams(window.location.search).has('particles');
     scene.add(this.bottle);
-
-    if (this.engine.settings.debug && new URLSearchParams(window.location.search).has('particles')) {
-      meshes[0]!.visible = meshes[1]!.visible = false;
-      this.bottle.add(createParticleView(this.solver));
+    if (this.particles) {
+      const view = createParticleView(this.solver);
+      disposer.add(view.geometry);
+      disposer.add(view.material as THREE.Material);
+      this.bottle.add(view);
     }
-    return meshes;
+  }
+
+  private showBottle(name: DrinkName): void {
+    if (!this.models.has(name)) {
+      const model = this.engine.assets.get<LoadedGltfAsset>(name).scene;
+      const part = (key: string) => unpack((model.getObjectByName(key) as THREE.Mesh).geometry);
+      const parts = [part('Glass')];
+      if (model.getObjectByName('Lettering')) parts.push(part('Lettering'));
+      const inside = parts.map((geometry) => new THREE.Mesh(geometry, this.traced));
+      const outside: THREE.Mesh[] = parts.map((geometry) => new THREE.Mesh(geometry, this.glass));
+      if (this.particles) for (const mesh of outside) mesh.visible = false;
+      outside.push(new THREE.Mesh(part('Cap'), this.cap));
+      this.models.set(name, { inside, outside });
+    }
+    const { inside, outside } = this.models.get(name)!;
+    this.inside.clear().add(...inside);
+    for (const mesh of this.targets) this.bottle.remove(mesh);
+    this.targets.length = 0;
+    this.targets.push(...outside);
+    this.bottle.add(...outside);
+    this.cap.setBottle(name);
+    this.optics.wallIndex.value = profiles[name].closure === 'screw' ? 1.57 : 1.52;
+    this.label.setBottle(name);
+    this.physics.setBottle(name);
   }
 
   private createStages(): void {
@@ -263,7 +363,9 @@ export class BottleScene implements SceneController {
         iterations: QUALITY.pressureIterations,
         liquidSteps,
         insideScale: QUALITY.insideScale,
-        drink: state.drink,
+        get drink() {
+          return state.drink;
+        },
       },
       stress: () => {
         this.swing = -this.swing;
@@ -276,13 +378,12 @@ export class BottleScene implements SceneController {
   private connect(meshes: THREE.Mesh[]): void {
     const { engine, physics, probe } = this;
     const { camera } = this.backend.cameraRig;
-    // The other labels need theirs as soon as somebody changes drink.
-    for (const { label } of Object.values(DRINKS)) void Label.preload(label);
     this.pointer = new BottlePointer(engine.canvas, camera, meshes, physics, this.condensation);
     if (!engine.settings.hideUi) this.controls = createControls(this);
 
     physics.onKnock = (speed, height) => {
-      this.sound.knock(speed, height > 20);
+      const { cap, closure } = profiles[state.drink];
+      this.sound.knock(speed, height >= cap[0]![1], closure);
       const { x, z } = this.bottle.position;
       if (speed > 25) {
         this.puddle.throwDrops(x, z, Math.min(1, speed / 110) * this.condensation.amount.value);
@@ -322,7 +423,8 @@ export class BottleScene implements SceneController {
       });
     }
     // The bottle has already been out of the fridge for a while.
-    for (let done = 0; done < COLD_FRAMES; done += COLD_BATCH) {
+    const coldFrames = DRINKS[state.drink].chill > 0 ? COLD_FRAMES : 0;
+    for (let done = 0; done < coldFrames; done += COLD_BATCH) {
       warmup.add({
         label: 'condensation',
         run: () => {
@@ -434,9 +536,9 @@ export class BottleScene implements SceneController {
 
     if (stages.liquid.enabled && !rest.asleep) batch.push(...this.surface.passes);
     this.run(stages.bubbles, tick, dt, this.bubbles);
-    this.run(stages.condensation, tick, dt, this.condensation);
+    if (this.condensation.amount.value > 0) this.run(stages.condensation, tick, dt, this.condensation);
     this.run(stages.lace, tick, dt, this.lace);
-    if (stages.puddle.isDue(tick, dt)) {
+    if (this.puddle.amount.value > 0 && stages.puddle.isDue(tick, dt)) {
       this.puddle.prepare(this.bottle, stages.puddle.elapsed);
       this.add(stages.puddle);
     }
@@ -517,11 +619,39 @@ export class BottleScene implements SceneController {
   }
 
   /** Changes what is in the bottle, along with its glass, cap and label. */
-  setDrink(name: DrinkName): void {
+  async setDrink(name: DrinkName): Promise<void> {
+    const selection = ++this.selection;
+    if (name === state.drink) {
+      this.cancelFill?.();
+      return;
+    }
     const { liquidColor, glassColor, capColor, label } = DRINKS[name];
+    const [fill] = await Promise.all([
+      this.prepareFill(name),
+      this.loadModel(name),
+      Label.preload(label),
+    ]);
+    if (!fill || selection !== this.selection) return;
     Object.assign(state, { drink: name, liquidColor, glassColor, capColor });
-    void this.label.setDesign(label);
+    this.controls?.updateDraw();
+    this.showBottle(name);
+    setShape(fill);
+    this.solver.refill(fill);
+    this.bubbles.setBottle(name);
+    this.condensation.setBottle(name);
+    this.puddle.clear();
+    // Refresh both maps on the first frame, even when their usual turn is later.
+    this.stages.condensation.dirty = true;
+    this.stages.puddle.dirty = true;
+    this.stages.lace.dirty = true;
+    this.stages.caustics.dirty = true;
+    this.lace.setBottle(name);
+    this.rest.wake(this.physics.motion);
+    this.fizz = 0;
+    this.probe.foam = 0;
+    this.label.setDesign(label);
     this.foamHead.pour(DRINKS[name]);
+    this.syncState(1);
     this.engine.debugGui?.instance?.refresh();
   }
 
@@ -605,6 +735,8 @@ export class BottleScene implements SceneController {
   }
 
   dispose(): void {
+    this.selection++;
+    this.cancelFill?.();
     const { scene, prePasses } = this.backend;
     this.controls?.remove();
     this.pointer?.dispose();

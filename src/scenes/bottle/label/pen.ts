@@ -28,6 +28,11 @@ export class Pen {
     return this.finishes ? color.finish : color.ink;
   }
 
+  rect(x: number, y: number, width: number, height: number, color: Color): void {
+    this.c.fillStyle = this.paint(color);
+    this.c.fillRect(x, y, width, height);
+  }
+
   circle(x: number, y: number, r: number, color: Color): void {
     const { c } = this;
     c.beginPath();

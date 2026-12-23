@@ -43,6 +43,7 @@ try {
   report('?stats', [...stats.problems, ...expect(stats, { api: 'webgpu', hud: 'Three WebGPU' })]);
   const slow = await visit('?quality=low');
   report('?quality=low', [...slow.problems, ...expect(slow, { api: 'webgpu', canvas: [960, 540] })]);
+  report('switch drinks and draw on cold bottles', await testDrinks());
   report('?profile', await testProfiler());
   for (const query of ['?dpr=0.5', '?dpr=1&scale=0.5']) {
     const half = await visit(query);
@@ -148,6 +149,46 @@ async function visit(query) {
   for (const url of state.failedRequests) problems.push(`Failed request: ${url}`);
   for (const url of state.external) problems.push(`External request: ${url}`);
   return { ...state, problems };
+}
+
+/** Start on beer with Draw active, then switch between dry and chilled bottles. */
+async function testDrinks() {
+  const problems = await browser.evaluate(async () => {
+    const errors = [];
+    const models = () => performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.glb'));
+    if (models().length !== 1 || !models()[0].name.endsWith('/bottle.glb')) {
+      errors.push('Expected only the beer model at startup');
+    }
+    const group = document.querySelector('.drinks');
+    const draw = [...document.querySelectorAll('.tools button')].find(
+      (b) => b.textContent.trim() === 'Draw'
+    );
+    draw.click();
+    for (const [title, name, cold] of [
+      ['Red wine', 'wine', false],
+      ['Sparkling water', 'water', true],
+      ['Pirate grog', 'grog', false],
+      ['Slurp', 'slurp', false],
+      ['Cola', 'cola', true],
+      ['Beer', 'beer', true],
+    ]) {
+      const button = group.querySelector(`button[title="${title}"]`);
+      button.click();
+      const deadline = performance.now() + 10000;
+      while (group.hasAttribute('aria-busy') && performance.now() < deadline)
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (
+        new URL(location.href).searchParams.get('drink') !== name ||
+        button.getAttribute('aria-pressed') !== 'true'
+      )
+        errors.push(`Failed to switch to ${name}`);
+      if (draw.offsetWidth > 0 !== cold || draw.getAttribute('aria-pressed') !== 'false')
+        errors.push(`Incorrect Draw state on ${name}`);
+    }
+    if (models().length !== 6) errors.push('Expected one download per model');
+    return errors;
+  });
+  return [...problems, ...browser.errors];
 }
 
 /** Runs the whole test of the production profiler and reads what it wrote. */

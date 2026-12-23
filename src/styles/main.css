@@ -104,6 +104,10 @@ body {
   backdrop-filter: blur(12px);
 }
 
+.tools button[hidden] {
+  display: none;
+}
+
 .tools button[aria-pressed="true"] {
   background: #2b2620;
   color: #fff;

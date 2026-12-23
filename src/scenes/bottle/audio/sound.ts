@@ -1,4 +1,5 @@
 import type { AudioManager } from '@audio/AudioManager';
+import type { Closure } from '@profile';
 
 /** Partials of a thick bottle half full of liquid: frequency, level, decay in seconds. */
 const GLASS = [
@@ -12,6 +13,11 @@ const METAL = [
   [3900, 0.7, 0.07],
   [6400, 0.8, 0.05],
   [9200, 0.5, 0.035],
+] as const;
+const PLASTIC = [
+  [440, 0.65, 0.047],
+  [870, 0.36, 0.034],
+  [1520, 0.16, 0.022],
 ] as const;
 
 const random = (low: number, high: number) => low + Math.random() * (high - low);
@@ -131,14 +137,17 @@ export class SoundEngine {
     source.stop(start + attack + length + 0.02);
   }
 
-  /** Glass, or the cap, hitting something at `speed` cm/s. */
-  knock(speed: number, onCap: boolean): void {
+  /** The wall or the cap hitting something at `speed` cm/s. */
+  knock(speed: number, onCap: boolean, closure: Closure): void {
     const now = this.context.currentTime;
     if (now - this.lastKnock < 0.035) return;
     this.lastKnock = now;
-    const level = Math.min(1, speed / 130) ** 1.3;
+    const cork = onCap && closure === 'cork';
+    const plastic = closure === 'screw';
+    const level = Math.min(1, speed / 130) ** 1.3 * (cork ? 0.56 : 1);
     const pitch = random(0.97, 1.03);
-    for (const [frequency, share, decay] of onCap ? METAL : GLASS) {
+    const partials = plastic ? PLASTIC : cork ? [] : onCap ? METAL : GLASS;
+    for (const [frequency, share, decay] of partials) {
       const note = new OscillatorNode(this.context, {
         frequency: frequency * pitch * random(0.99, 1.01),
       });
@@ -156,7 +165,13 @@ export class SoundEngine {
     gain.gain.setValueAtTime(level * 0.35, now);
     gain.gain.exponentialRampToValueAtTime(1e-4, now + 0.02);
     click
-      .connect(new BiquadFilterNode(this.context, { type: 'bandpass', frequency: 3200, Q: 0.7 }))
+      .connect(
+        new BiquadFilterNode(this.context, {
+          type: 'bandpass',
+          frequency: cork ? 700 : plastic ? 1500 : 3200,
+          Q: 0.7,
+        })
+      )
       .connect(gain)
       .connect(this.output);
     click.start(now, Math.random(), 0.03);
@@ -187,8 +202,8 @@ export class Sound {
     if (!this.muted) this.engine?.update(slosh, fizz, delta);
   }
 
-  knock(speed: number, onCap: boolean): void {
-    if (!this.muted) this.engine?.knock(speed, onCap);
+  knock(speed: number, onCap: boolean, closure: Closure): void {
+    if (!this.muted) this.engine?.knock(speed, onCap, closure);
   }
 
   dispose(): void {

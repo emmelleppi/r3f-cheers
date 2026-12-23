@@ -112,9 +112,13 @@ export class Caustics {
       If(facing.lessThan(0.02), () => {
         Return();
       });
-      const ray = optics.trace(p.sub(n.mul(0.02)), refract(direction, n, 1 / 1.52).normalize(), {
-        steps: RAY_STEPS,
-      });
+      const ray = optics.trace(
+        p.sub(n.mul(0.02)),
+        refract(direction, n, optics.wallIndex.reciprocal()).normalize(),
+        {
+          steps: RAY_STEPS,
+        }
+      );
       If(ray.escaped.not(), () => {
         Return();
       });

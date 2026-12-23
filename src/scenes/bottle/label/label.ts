@@ -1,4 +1,5 @@
 import { smoothNoise } from '@bottle/materials/noise';
+import { type BottleName, profiles, wallRadius } from '@profile';
 import {
   abs,
   atan,
@@ -29,9 +30,6 @@ type Float = THREE.Node<'float'>;
 type Vec2 = THREE.Node<'vec2'>;
 type Vec3 = THREE.Node<'vec3'>;
 
-/** Where the paper is glued, cm. It is centred on the straight part of the bottle. */
-const RADIUS = 2.96;
-const MIDDLE = 5.45;
 /** The drawing, cm. Every label fits in it, whatever its shape. */
 const WIDTH = 5;
 const HEIGHT = 5.8;
@@ -58,11 +56,9 @@ export class Label {
   readonly corroded = uniform(0);
   private readonly map = new THREE.CanvasTexture(document.createElement('canvas'));
   private readonly finishes = new THREE.CanvasTexture(document.createElement('canvas'));
-  private wanted: LabelName;
 
   /** The fonts of the design have to be loaded already, see `preload`. */
   constructor(name: LabelName) {
-    this.wanted = name;
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 8;
     this.finishes.anisotropy = 4;
@@ -78,10 +74,9 @@ export class Label {
     this.finishes.dispose();
   }
 
-  async setDesign(name: LabelName): Promise<void> {
-    this.wanted = name;
-    await Label.preload(name);
-    if (this.wanted === name) this.apply(LABELS[name]);
+  /** Fonts are loaded alongside the model before committing a drink change. */
+  setDesign(name: LabelName): void {
+    this.apply(LABELS[name]);
   }
 
   private apply(design: LabelDesign): void {
@@ -93,8 +88,15 @@ export class Label {
     this.finishes.needsUpdate = true;
   }
 
+  private readonly paper = uniform(new THREE.Vector2());
+
+  setBottle(name: BottleName): void {
+    const { outer, label } = profiles[name];
+    this.paper.value.set(wallRadius(outer, label), label);
+  }
+
   /** Position on the paper in cm, from its centre. */
-  private readonly place = (p: Vec3) => vec2(atan(p.x, p.z).mul(RADIUS), p.y.sub(MIDDLE));
+  private readonly place = (p: Vec3) => vec2(atan(p.x, p.z).mul(this.paper.x), p.y.sub(this.paper.y));
 
   /** Distance in cm from the edge of the paper for a point on the outer surface, negative on the paper. */
   private readonly distance = Fn(([p, at]: [Vec3, Vec2]) => {

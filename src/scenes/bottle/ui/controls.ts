@@ -38,18 +38,23 @@ export function toggle(
 }
 
 export interface ControlTargets {
-  setDrink(name: DrinkName): void;
+  setDrink(name: DrinkName): Promise<void>;
   pointer: BottlePointer;
   sound: Sound;
   phone: PhoneMotion;
 }
 
 /** One coloured dot per drink. The choice goes in the address, so it can be shared. */
-function drinkPicker(choose: (name: DrinkName) => void): HTMLElement {
+function drinkPicker(choose: (name: DrinkName) => Promise<void>): HTMLElement {
   const group = document.createElement('div');
   group.className = 'drinks';
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', 'Drink');
+  let latest = 0;
+  const select = (name: DrinkName) => {
+    for (const [i, button] of Array.from(group.children).entries())
+      button.setAttribute('aria-pressed', String(DRINK_NAMES[i] === name));
+  };
   for (const name of DRINK_NAMES) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -57,11 +62,20 @@ function drinkPicker(choose: (name: DrinkName) => void): HTMLElement {
     button.setAttribute('aria-label', DRINKS[name].name);
     button.setAttribute('aria-pressed', String(name === state.drink));
     button.style.setProperty('--liquid', DRINKS[name].liquidColor);
-    button.addEventListener('click', () => {
-      choose(name);
-      for (const other of group.children) other.setAttribute('aria-pressed', String(other === button));
+    button.addEventListener('click', async () => {
+      const request = ++latest;
+      select(name);
+      group.setAttribute('aria-busy', 'true');
+      try {
+        await choose(name);
+      } catch (error) {
+        console.error(`Could not load ${name}`, error);
+      }
+      if (request !== latest) return;
+      group.removeAttribute('aria-busy');
+      select(state.drink);
       const url = new URL(location.href);
-      url.searchParams.set('drink', name);
+      url.searchParams.set('drink', state.drink);
       history.replaceState(null, '', url);
     });
     group.append(button);
@@ -70,7 +84,7 @@ function drinkPicker(choose: (name: DrinkName) => void): HTMLElement {
 }
 
 /** The bar at the bottom. Returns it, removing it is up to the caller. */
-export function createControls(app: ControlTargets): HTMLElement {
+export function createControls(app: ControlTargets) {
   const { pointer, sound, phone } = app;
   const bar = document.createElement('div');
   bar.id = 'controls';
@@ -80,7 +94,16 @@ export function createControls(app: ControlTargets): HTMLElement {
     drinkPicker((name) => app.setDrink(name)),
     tools
   );
-  tools.append(toggle('Draw', 'draw', false, (on) => (pointer.drawing = on)));
+  const draw = toggle('Draw', 'draw', false, (on) => (pointer.drawing = on));
+  tools.append(draw);
+  const updateDraw = () => {
+    draw.hidden = DRINKS[state.drink].chill === 0;
+    if (draw.hidden) {
+      pointer.drawing = false;
+      draw.setAttribute('aria-pressed', 'false');
+    }
+  };
+  updateDraw();
   tools.append(
     toggle('Sound', 'sound', !sound.muted, (on) => {
       sound.setMuted(!on);
@@ -97,5 +120,5 @@ export function createControls(app: ControlTargets): HTMLElement {
     );
   }
   document.body.append(bar);
-  return bar;
+  return { updateDraw, remove: () => bar.remove() };
 }

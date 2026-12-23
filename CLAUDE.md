@@ -1,6 +1,6 @@
 # Liquid bottle: contesto
 
-Demo 3D interattiva: una bottiglia di vetro con liquido che si trascina col mouse, cade, rimbalza e sciaborda.
+Demo 3D interattiva: una bottiglia di vetro o PET con liquido che si trascina col mouse, cade, rimbalza e sciaborda.
 Specifica, livelli di qualità e profilazione: [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md). Leggerla per prima.
 Il piano della prima riscrittura è in [PLAN.md](PLAN.md), storico.
 
@@ -19,18 +19,19 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 - Solo three.js + WebGPU + Vite + TypeScript. Niente React, r3f, GLSL: shader e compute in TSL.
 - WebGPU obbligatorio: senza, si mostra un messaggio. Nessun fallback WebGL.
 - Risoluzione e qualità statiche, scelte all'avvio. Niente materiali PBR o luci di three, niente `mx_noise` nei fragment.
-- Bottiglia originale (non la sagoma Coca-Cola), tappo sempre chiuso. Stappare e versare: escluso per ora.
+- Birra e cola in vetro con corona metallica, acqua e Slurp! in PET con tappo a vite in plastica,
+  vino e Grog in vetro con solo sughero. Tappo sempre chiuso. Condensa e Draw solo su birra, cola e acqua.
 - Sei bevande in `src/scenes/sceneConfig.ts`: colori, gas, schiuma, etichetta. La birra è quella iniziale. Quattro vere e due di
   fantasia: Pirate Grog (omaggio a Monkey Island: fumi, sfrigolio, etichetta corrosa) e Slurp! (omaggio allo Slurm di Futurama, che è
   un marchio: nome e grafica sono originali). Quello che solo loro fanno sta in `magic`, spento nelle altre, dove costa meno dell'1% del frame.
 - Niente Rapier: pesava 1 MB per un solo corpo contro sei piani. Il corpo rigido è in `physics/body.ts`.
 - Etichette in inglese: Honey Bear (orso dorato), Toucan (lime), Little Whale (onde argentate),
-  Night Fox (volpe e luna in rame), Pirate Grog (strisce di pericolo), Slurp! (bolle iridescenti).
+  Night Fox (volpe e luna in rame), Pirate Grog (brindisi in pixel art), Slurp! (scritta rosa su schizzo lime).
   Pochi testi e grandi: sul telefono l'etichetta è larga circa 90 px. Lo stesso disegno genera colore e finiture:
   R lamina, G vernice, R+G iridescenza, B rilievo. La texture delle finiture è lineare a metà risoluzione.
 - Vino: opaco, lo sfondo non deve passare, e niente condensa (un rosso non si serve freddo). `body` in `sceneConfig.ts` è il colore
   proprio del liquido, per quelli densi o torbidi: somma luce a ogni passo, quasi gratis.
-- Caricamento: tutto in `index.html`, senza JavaScript. Sagoma da `profile.ts`, sovrapposta alla bottiglia 3D: se cambiano camera o
+- Caricamento: in `index.html`, con le cinque sagome alternative inserite da Vite a partire da `profile.ts`. Se cambiano camera o
   profilo va riallineata (`--cm`, `top`). Una nuova bevanda vuole i suoi colori anche lì.
 - Suoni sintetizzati, nessun file audio.
 - Sfondo colorato fisso allo schermo: mette in evidenza la rifrazione.
@@ -38,7 +39,7 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
 ## Comandi
 
 `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm test`, `pnpm golden` (confronto al pixel, desktop e telefono), `pnpm smoke:release`,
-`pnpm bench`, `pnpm og:update`. `assets/bottle/build.sh` rigenera `public/bottle.glb`, serve Baku.
+`pnpm bench`, `pnpm og:update`. `assets/bottle/build.sh` rigenera `public/bottle*.glb` con Baku, anche per singola bevanda (`assets/bottle/build.sh wine`).
 
 URL in produzione: `?profile`, `?stats`, `?quality=low|medium|high`, `?drink=beer|cola|water|wine|grog|slurp`, `?dpr`, `?scale`.
 Solo in sviluppo: `?debug` (Tweakpane), `?debug&particles` (particelle grezze), `?fixTime`, `?hideUi`.
@@ -54,17 +55,17 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `quality.ts` | Livelli statici, letti da tutti i moduli |
 | `stages.ts` | Gruppi di passi che il profiler misura e spegne |
 | `state.ts` | Valori modificabili da pulsanti e Tweakpane |
-| `shape.ts` | SDF 2D (raggio, y): x = cavità, y = superficie esterna |
+| `shape.ts`, `fluid/field.ts` | SDF 2D (raggio, y): x = cavità, y = superficie esterna |
 | `physics/body.ts` | Corpo rigido: contatti di una bottiglia (cerchi attorno all'asse) con dei piani |
 | `physics/world.ts` | Pareti, trascinamento, rialzarsi da sola, moto della bottiglia come forze apparenti |
 | `physics/pointer.ts` | Dito o mouse: prendere, doppio tocco, disegnare sulla condensa |
 | `physics/phone.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
 | `audio/sound.ts` | Colpi, sciabordio, frizzare, su `engine.audio` |
 | `ui/controls.ts` | Pulsanti in basso |
-| `label/designs.ts` | Le etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
+| `label/designs.ts`, `label/grog.ts`, `label/slurp.ts` | Le etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
 | `label/label.ts` | Etichetta incollata: canvas → texture, sagoma, davanti e retro |
 | `label/pen.ts`, `label/fonts.ts` | Disegno, inchiostri e finiture, font scaricati da noi |
-| `fluid/grid.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle |
+| `fluid/grid.ts`, `fluid/fill.ts` | Griglia solidale alla bottiglia, frazioni aperte delle celle, semina particelle nel worker `fill.worker.ts` |
 | `fluid/solver.ts` | APIC + pressione, trasporto e decadimento della schiuma |
 | `fluid/head.ts` | Vita della testa di schiuma: cresce scuotendo, poi si riassorbe |
 | `fluid/rest.ts` | Bottiglia ferma: smorza le increspature, poi il liquido dorme (nessun passo di simulazione) |
@@ -117,7 +118,7 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 
 - Costo di ogni livello nella tabella di `docs/PROJECT_SPEC.md`; pronta in 1.0 s in formato telefono.
 - iPhone dell'utente (Chrome iOS): 60 fps, GPU 15.4 ms su 16.7 disponibili. Margine minimo: ogni aggiunta su `low` va compensata.
-- JavaScript 370 kB compresso, modello 126 kB. Profiler in un file a parte, scaricato solo con `?profile`.
+- Modelli caricati su richiesta (circa 70–160 kB ciascuno). Profiler in un file a parte, scaricato solo con `?profile`.
 - Volume a riposo senza schiuma: 254.9 cm³ `high`, 244 `low`; con la birra appena versata circa 275 e 265.
 
 ## Strumenti su questa macchina

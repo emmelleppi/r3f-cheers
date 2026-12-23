@@ -1,6 +1,6 @@
 # Bottiglia liquida: specifica
 
-Una bottiglia di vetro con un liquido vero dentro, da trascinare, lanciare e scuotere. Pagina singola, senza scroll.
+Sei bottiglie di vetro o PET con liquido simulato, da trascinare, lanciare e scuotere. Pagina singola, senza scroll.
 
 ## Stack & Look Lock
 

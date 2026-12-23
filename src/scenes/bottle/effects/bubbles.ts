@@ -5,7 +5,7 @@ import type { LiquidSurface } from '@bottle/fluid/surface';
 import { QUALITY } from '@bottle/quality';
 import { createRandom } from '@bottle/random';
 import { cavityNormal, glassDistances } from '@bottle/shape';
-import { innerProfile } from '@profile';
+import { type BottleName, innerProfile } from '@profile';
 import {
   atomicAdd,
   atomicExchange,
@@ -43,8 +43,8 @@ const LOOSE = QUALITY.looseBubbles;
 const COUNT = SITES * CHAIN + LOOSE;
 
 /** Random points on the inner wall, evenly spread by area. */
-function createSites(): Float32Array {
-  const profile = innerProfile().filter(([, y]) => y < 9.5);
+function createSites(name: BottleName): Float32Array {
+  const profile = innerProfile(name).filter(([, y]) => y < 9.5);
   const result = new Float32Array(SITES * 4);
   const random = createRandom(20);
   for (let i = 0; i < SITES; ) {
@@ -75,6 +75,7 @@ export class Bubbles {
   /** xyz velocity, w seconds spent at the surface. */
   private readonly motion;
   private readonly owners;
+  private readonly sites;
   /** For every cell a bubble that touches it, for the renderer. */
   readonly grid;
   readonly passes: readonly THREE.ComputeNode[];
@@ -82,13 +83,22 @@ export class Bubbles {
   constructor(
     private readonly solver: FluidSolver,
     private readonly surface: LiquidSurface,
-    private readonly disposer: Disposer
+    disposer: Disposer,
+    name: BottleName
   ) {
+    this.sites = disposer.buffer(instancedArray(createSites(name), 'vec4'));
     this.bodies = disposer.buffer(instancedArray(COUNT, 'vec4'));
     this.motion = disposer.buffer(instancedArray(COUNT, 'vec4'));
     this.owners = disposer.buffer(instancedArray(CELLS, 'int')).toAtomic();
     this.grid = disposer.buffer(instancedArray(CELLS, 'vec4'));
     this.passes = [this.move(), this.claim(), this.publish()].map((pass) => disposer.add(pass));
+  }
+
+  setBottle(name: BottleName): void {
+    this.sites.value.array.set(createSites(name));
+    this.sites.value.needsUpdate = true;
+    this.bodies.value.array.fill(0);
+    this.bodies.value.needsUpdate = true;
   }
 
   private flow(p: Vec3): Vec3 {
@@ -103,7 +113,7 @@ export class Bubbles {
   }
 
   private move(): THREE.ComputeNode {
-    const sites = this.disposer.buffer(instancedArray(createSites(), 'vec4'));
+    const sites = this.sites;
     return Fn(() => {
       const i = int(instanceIndex);
       const body = this.bodies.element(i).toVar();

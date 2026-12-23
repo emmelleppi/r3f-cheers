@@ -51,11 +51,13 @@ export class Puddle {
   private readonly splash = uniform(new THREE.Vector4());
   /** Strength of the splash that the next run has to draw. */
   private waiting = 0;
+  private readonly waterBuffer;
   private readonly map: THREE.StorageTexture;
   readonly passes: readonly THREE.ComputeNode[];
 
   constructor(disposer: Disposer) {
     const waterBuffer = disposer.buffer(instancedArray(WIDTH * ROWS, 'float'));
+    this.waterBuffer = waterBuffer;
     this.map = disposer.add(new THREE.StorageTexture(WIDTH, ROWS));
     this.map.type = THREE.HalfFloatType;
     this.map.minFilter = this.map.magFilter = THREE.LinearFilter;
@@ -112,6 +114,13 @@ export class Puddle {
     this.passes = [disposer.add(pass)];
   }
 
+  clear(): void {
+    this.waiting = 0;
+    this.splash.value.z = 0;
+    this.waterBuffer.value.array.fill(0);
+    this.waterBuffer.value.needsUpdate = true;
+  }
+
   /** Throws drops around a point on the floor. */
   throwDrops(x: number, z: number, strength: number): void {
     this.waiting = Math.max(this.waiting, strength);
@@ -139,7 +148,7 @@ export class Puddle {
       .mul(smoothstep(0.06, 0.01, ground.y))
       .toVar();
     // Most of the floor is dry.
-    If(water.greaterThan(0.002), () => {
+    If(this.amount.greaterThan(0).and(water.greaterThan(0.002)), () => {
       const slope = vec2(at(1, 0).sub(at(-1, 0)), at(0, 1).sub(at(0, -1)))
         .mul(0.55)
         .toVar();

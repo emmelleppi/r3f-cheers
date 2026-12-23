@@ -1,3 +1,4 @@
+import { type BottleName, type Point, profiles } from '@profile';
 import * as THREE from 'three/webgpu';
 
 /** The points p with dot(p, normal) >= offset are free. */
@@ -26,24 +27,25 @@ interface Contact {
   slidB: number;
 }
 
-/** Circles around the axis that can touch a plane: radius, height. Bottle first, crown cap last. */
-const RINGS: readonly (readonly [number, number])[] = [
-  [2.5, 0],
-  [2.82, 0.14],
-  [3.0, 0.5],
-  [3.05, 1.2],
-  [3.05, 9.5],
-  [2.78, 11.6],
-  [2.0, 13.75],
-  [1.54, 19.6],
-  [1.64, 20.36],
-  [1.4, 21.1],
-];
+/** Only the convex hull of the glass and closure can hit a plane. */
+function contactRings(name: BottleName) {
+  const { outer, cap } = profiles[name];
+  const hull: Point[] = [];
+  for (const p of [...outer, ...cap].sort((a, b) => a[1] - b[1])) {
+    while (hull.length > 1) {
+      const a = hull[hull.length - 2]!;
+      const b = hull[hull.length - 1]!;
+      if ((b[0] - a[0]) * (p[1] - b[1]) > (p[0] - b[0]) * (b[1] - a[1])) break;
+      hull.pop();
+    }
+    hull.push(p);
+  }
+  return hull;
+}
 /** A standing bottle touches the floor all around its base. */
 const SPOKES = [0, 1, -1, 2, -2].map(
   (i) => [Math.cos((i * Math.PI * 2) / 5), Math.sin((i * Math.PI * 2) / 5)] as const
 );
-const POINTS = RINGS.length * SPOKES.length;
 const MAX_CONTACTS = 48;
 const ITERATIONS = 14;
 /** Slower contacts do not bounce. */
@@ -83,7 +85,26 @@ export class RigidBody {
   private readonly axis = new THREE.Vector3(0, 1, 0);
 
   /** Points of the bottle closest to a plane, filled by `findPoints`. */
-  private readonly points = Array.from({ length: POINTS }, () => new THREE.Vector3());
+  private rings: Point[] = [];
+  private points: THREE.Vector3[] = [];
+
+  constructor() {
+    this.setBottle('beer');
+  }
+
+  setBottle(name: BottleName): void {
+    this.rings = contactRings(name);
+    this.points = Array.from({ length: this.rings.length * SPOKES.length }, () => new THREE.Vector3());
+    this.position.y = Math.max(this.position.y, this.clearance(this.axis.y));
+    this.refresh();
+  }
+
+  clearance(up: number): number {
+    const side = Math.sqrt(Math.max(0, 1 - up * up));
+    let height = 0;
+    for (const [r, y] of this.rings) height = Math.max(height, r * side - y * up);
+    return height;
+  }
   private readonly contacts: Contact[] = Array.from({ length: MAX_CONTACTS }, () => ({
     plane: { normal: new THREE.Vector3(), offset: 0, friction: 0, restitution: 0 },
     arm: new THREE.Vector3(),
@@ -146,8 +167,8 @@ export class RigidBody {
     if (_down.lengthSq() < 1e-8) _down.set(1, 0, 0).applyQuaternion(this.rotation);
     _down.normalize();
     _across.crossVectors(this.axis, _down);
-    for (let r = 0; r < RINGS.length; r++) {
-      const ring = RINGS[r]!;
+    for (let r = 0; r < this.rings.length; r++) {
+      const ring = this.rings[r]!;
       for (let s = 0; s < SPOKES.length; s++) {
         const spoke = SPOKES[s]!;
         this.points[r * SPOKES.length + s]!.copy(this.position)
@@ -168,7 +189,7 @@ export class RigidBody {
     for (const plane of planes) {
       const { normal } = plane;
       this.findPoints(plane);
-      for (let i = 0; i < POINTS && count < MAX_CONTACTS; i++) {
+      for (let i = 0; i < this.points.length && count < MAX_CONTACTS; i++) {
         const point = this.points[i]!;
         const distance = point.dot(normal) - plane.offset;
         const contact = this.contacts[count]!;
@@ -179,7 +200,7 @@ export class RigidBody {
         const bounce = approach > BOUNCE_SPEED;
         if (bounce && approach > knock.speed) {
           knock.speed = approach;
-          knock.height = RINGS[Math.floor(i / SPOKES.length)]![1];
+          knock.height = this.rings[Math.floor(i / SPOKES.length)]![1];
         }
         contact.plane = plane;
         contact.target = bounce ? approach * plane.restitution : -Math.max(0, distance) / dt;

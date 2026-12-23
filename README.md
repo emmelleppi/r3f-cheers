@@ -1,20 +1,22 @@
 # Liquid Bottle
 
-A cold bottle you can grab, shake and throw, simulated in real time in the browser.
+Six bottles you can grab, shake and throw, simulated in real time in the browser.
 
 **[Live demo](https://cheers.emmelleppi.me)**
 
 ![](screenshot.jpg)
 
 Built with [three.js](https://threejs.org) WebGPU and TSL, Vite and TypeScript.
-The bottle is modelled with [Baku](https://github.com/anomalyco/baku).
+Each drink has its own bottle modelled with [Baku](https://github.com/anomalyco/baku).
+Beer and cola come in glass with steel crown caps. Sparkling water and Slurp! use ribbed PET
+with plastic screw caps. Red wine and Pirate Grog have glass bottles sealed with natural cork.
 
 ## Play
 
 - **Drag** the bottle to move and throw it. **Double tap** to stand it up, or wait: it gets up on its own.
 - The dots change the drink: beer, cola, sparkling water, red wine, and two that do not exist: a pirate grog that
   fumes and eats its own label, and a glowing slime.
-- **Draw** lets a finger write in the condensation.
+- **Draw** lets a finger write in the condensation on beer, cola and sparkling water.
 - **Shake**, on phones, makes the bottle follow the real movements of the phone. iPhones ask for permission first.
 - **Sound** is synthesised from the simulation. On iPhones the silent switch mutes it.
 
@@ -40,11 +42,14 @@ pnpm dev
 
 - **Liquid**: up to ~375k APIC particles on a grid fixed to the bottle, with an incompressible pressure solve.
   The bottle's motion reaches the liquid as fictitious forces.
-- **Glass and liquid** are ray traced in the fragment shader, refracting at the outer wall, inner wall and liquid surface.
+- **Glass, PET and liquid** are ray traced in the fragment shader, refracting at the outer wall, inner wall and liquid surface.
 - **Bubbles** grow on the glass, rise, and turn into **foam** when they burst. Shaking frees more gas.
 - **Condensation**: up to 12k drops on the unrolled glass that grow, merge, run down and wipe the mist.
 - **Foam** also clings to the inside of the glass, and the wet bottle leaves rings and drops on the floor.
 - **Bottle**: a small rigid body solver for solids of revolution against planes.
 - **Shadow and caustics**: rays shot from the light through the bottle, splatted on the floor.
 
-To change the bottle's shape edit `assets/bottle/profile.ts`, then run `assets/bottle/build.sh` (needs Baku).
+To change the bottle shape edit `assets/bottle/profile.ts`, then run `assets/bottle/build.sh` (needs Baku).
+Pass drink names to rebuild just those bottles, e.g. `assets/bottle/build.sh wine grog`.
+The app loads the selected GLB on demand. A worker uses the same profile to prepare the distance field,
+the open grid cells and a fresh pour with the same particle count as the beer.

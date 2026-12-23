@@ -1,5 +1,7 @@
 import { type FontName, family } from './fonts';
-import { type Color, foil, hologram, lacquer, type Pen, raised } from './pen';
+import { grog } from './grog';
+import { type Color, foil, lacquer, type Pen, raised } from './pen';
+import { slurp } from './slurp';
 
 export interface LabelDesign {
   /** Half size of the paper and radius of its corners, cm. */
@@ -156,82 +158,5 @@ const fox: LabelDesign = {
   },
 };
 
-const hazard: LabelDesign = {
-  shape: { halfWidth: 2.3, halfHeight: 2.67, top: 0.2, bottom: 0.2 },
-  fonts: ['lilita', 'josefin'],
-  paper: '#e4e63e',
-  draw(p) {
-    const black = '#201d1c';
-    for (const y of [-266, 204]) {
-      for (let x = -320; x < 300; x += 62) p.shape(`M${x} ${y}h34l-56 62h-34Z`, black);
-    }
-    p.text('P I R A T E', 0, -146, { font: family('lilita'), size: 49, color: black });
-    p.shape('M-232 -115H232V74H-232Z', black);
-    p.text('GROG', 0, 37, { font: family('lilita'), size: 180, color: lacquer(this.paper), width: 398 });
-    p.text('HANDLE WITH CARE', 0, 135, {
-      font: small,
-      size: 34,
-      color: black,
-      width: 350,
-      spacing: 0.06,
-    });
-    p.text('MAY MELT YOUR MUG', 0, 178, {
-      font: small,
-      size: 25,
-      color: black,
-      width: 337,
-      spacing: 0.1,
-    });
-    p.both(() => {
-      for (const y of [-169, 158]) {
-        p.circle(189, y, 11, silver);
-        p.line(`M185 ${y + 4}l8 -8`, 3, black);
-      }
-    });
-  },
-};
-
-const slurp: LabelDesign = {
-  shape: { halfWidth: 2.4, halfHeight: 2.63, top: 0.55, bottom: 0.55 },
-  fonts: ['chango', 'josefin'],
-  paper: '#260637',
-  draw(p) {
-    const film = hologram('#b7ecc3');
-    for (let j = 0; j < 13; j++) {
-      p.at(0, -19, (j * Math.PI * 2) / 13, 1, () =>
-        p.shape('M0 0 Q104 -135 -80 -343 H20 Q125 -124 0 0', '#6413b4')
-      );
-    }
-    p.at(0, 10, -0.23, 1, () => {
-      const layers = [this.paper, foil('#ef77dd'), film, this.paper, lacquer('#c8ff23')];
-      for (const [j, color] of layers.entries()) {
-        p.text('Slurp!', 0, 58 - j * 6, { font: family('chango'), size: 151, color, width: 458 });
-      }
-    });
-    for (const [x, y, r] of [
-      [-161, -142, 25],
-      [84, -186, 17],
-      [160, 141, 18],
-      [-143, 164, 9],
-      [-52, -107, 10],
-    ] as const) {
-      p.star(x, y, r, film);
-    }
-    for (const [x, y, r] of [
-      [-98, -181, 33],
-      [8, -165, 20],
-      [151, -138, 40],
-      [-167, 110, 24],
-      [28, 132, 29],
-    ] as const) {
-      p.circle(x, y, r, film);
-      p.circle(x + 1, y + 1, r - 7, this.paper);
-      p.circle(x - r * 0.32, y - r * 0.36, 5, cream);
-    }
-    p.text('GLOWING GOO', 0, 223, { font: small, size: 35, color: cream, width: 360, spacing: 0.14 });
-    frame(p, this, 11, 5, film);
-  },
-};
-
-export const LABELS = { bear, toucan, whale, fox, hazard, slurp };
+export const LABELS = { bear, toucan, whale, fox, grog, slurp };
 export type LabelName = keyof typeof LABELS;

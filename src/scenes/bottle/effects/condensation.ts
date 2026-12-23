@@ -3,7 +3,7 @@ import type { FluidSolver } from '@bottle/fluid/solver';
 import type { LiquidSurface } from '@bottle/fluid/surface';
 import { smoothNoise } from '@bottle/materials/noise';
 import { QUALITY } from '@bottle/quality';
-import { HEIGHT, outerRadius } from '@profile';
+import { type BottleName, HEIGHT, outerProfile, wallRadius } from '@profile';
 import {
   atan,
   atomicAdd,
@@ -93,17 +93,16 @@ export class Condensation {
   constructor(
     private readonly solver: FluidSolver,
     private readonly surface: LiquidSurface,
-    disposer: Disposer
+    disposer: Disposer,
+    name: BottleName
   ) {
     this.drops = disposer.buffer(instancedArray(DROPS, 'vec4'));
     this.headings = disposer.buffer(instancedArray(DROPS, 'vec2'));
     this.gains = disposer.buffer(instancedArray(DROPS, 'int')).toAtomic();
     this.cover = disposer.buffer(instancedArray(WIDTH * ROWS, 'int')).toAtomic();
     this.mist = disposer.buffer(instancedArray(WIDTH * ROWS, 'vec2'));
-    const radii = Float32Array.from({ length: RADII }, (_, i) =>
-      outerRadius((i / (RADII - 1)) * HEIGHT)
-    );
-    this.radii = disposer.buffer(instancedArray(radii, 'float'));
+    this.radii = disposer.buffer(instancedArray(RADII, 'float'));
+    this.setBottle(name);
     this.map = disposer.add(new THREE.StorageTexture(WIDTH, ROWS));
     this.map.type = THREE.HalfFloatType;
     this.map.wrapS = THREE.RepeatWrapping;
@@ -360,6 +359,19 @@ export class Condensation {
     this.hasStroke = this.touching = true;
   }
 
+  setBottle(name: BottleName): void {
+    this.touching = this.hasStroke = false;
+    const wall = outerProfile(name);
+    for (let i = 0; i < RADII; i++)
+      this.radii.value.array[i] = wallRadius(wall, (i / (RADII - 1)) * HEIGHT);
+    this.radii.value.needsUpdate = true;
+    // A cold bottle can be replaced by one served at room temperature.
+    for (const { value } of [this.drops, this.mist, this.gains]) {
+      value.array.fill(0);
+      value.needsUpdate = true;
+    }
+  }
+
   lift(): void {
     this.touching = false;
   }
@@ -381,6 +393,19 @@ export class Condensation {
    * The height of the water is returned separately.
    */
   look(p: Vec3): { lean: Vec3; height: Float; mist: Float } {
+    const lean = vec3(0).toVar();
+    const height = float(0).toVar();
+    const mist = float(0).toVar();
+    If(this.amount.greaterThan(0), () => {
+      const film = this.sampleFilm(p);
+      lean.assign(film.lean);
+      height.assign(film.height);
+      mist.assign(film.mist);
+    });
+    return { lean, height, mist };
+  }
+
+  private sampleFilm(p: Vec3) {
     const radius = max(p.xz.length(), 0.5).toVar();
     const angle = atan(p.x, p.z).toVar();
     const uv = vec2(fract(angle.div(TAU).add(1)), clamp(p.y.div(HEIGHT), 0, 1)).toVar();

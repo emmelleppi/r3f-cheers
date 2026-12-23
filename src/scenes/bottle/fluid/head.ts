@@ -1,5 +1,5 @@
 import { type Drink, LOOK } from '@scenes/sceneConfig';
-import { SEEDED_FOAM } from './grid';
+import { SEEDED_FOAM } from './fill';
 
 /** Shaking keeps the foam alive while the gas it frees is above this, 0..1. */
 const LIVELY = 0.15;

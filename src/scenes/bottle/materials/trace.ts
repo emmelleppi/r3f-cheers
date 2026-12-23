@@ -51,7 +51,7 @@ const GLASS = 0;
 const AIR = 1;
 const LIQUID = 2;
 const OUTSIDE = 3;
-const IOR = { glass: 1.52, air: 1, liquid: 1.345 };
+const IOR = { air: 1, liquid: 1.345 };
 
 export const schlick = (cosine: Float, f0: Float | number): Float => {
   const base = typeof f0 === 'number' ? float(f0) : f0;
@@ -66,6 +66,8 @@ export function absorption(color: string, depth: number, target: THREE.Vector3):
 }
 
 export class BottleOptics {
+  /** Shared by the camera and caustic rays. Soda-lime glass: 1.52, PET: 1.57. */
+  readonly wallIndex = uniform(1.52);
   readonly glassAbsorption = uniform(new THREE.Vector3());
   readonly liquidAbsorption = uniform(new THREE.Vector3());
   /** Light the liquid gives back per cm, for the ones too dense or cloudy to see through. */
@@ -200,7 +202,7 @@ export class BottleOptics {
         const index = (m: THREE.Node<'int'>) =>
           m
             .equal(GLASS)
-            .select(float(IOR.glass), m.equal(LIQUID).select(float(IOR.liquid), float(IOR.air)));
+            .select(this.wallIndex, m.equal(LIQUID).select(float(IOR.liquid), float(IOR.air)));
         const from = index(medium).toVar();
         const to = index(next).toVar();
         const bent = refract(d, n, from.div(to)).toVar();
@@ -357,7 +359,7 @@ export class BottleOptics {
       const view = positionLocal.sub(eye).normalize().toVar();
       const n = normalLocal.normalize().toVar();
       const toWorld = (v: Vec3) => modelWorldMatrix.mul(vec4(v, 0)).xyz;
-      const inside = refract(view, n, 1 / IOR.glass).normalize();
+      const inside = refract(view, n, this.wallIndex.reciprocal()).normalize();
       const ray = this.trace(positionLocal.sub(n.mul(0.012)), inside, {
         steps: QUALITY.traceSteps,
         toWorld,
