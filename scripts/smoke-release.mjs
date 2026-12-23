@@ -39,6 +39,7 @@ try {
     ...plain.problems,
     ...expect(plain, { api: 'webgpu', hud: null, canvas: [960, 540] }),
   ]);
+  report('social previews and app icons', await browser.evaluate(checkMetadata));
   const stats = await visit('?stats');
   report('?stats', [...stats.problems, ...expect(stats, { api: 'webgpu', hud: 'Three WebGPU' })]);
   const slow = await visit('?quality=low');
@@ -96,6 +97,49 @@ async function findMissingFiles() {
   return problems;
 }
 
+async function checkMetadata() {
+  const problems = [];
+  const meta = (key) => document.querySelector(`meta[name="${key}"],meta[property="${key}"]`)?.content;
+  const canonical = document.querySelector('link[rel="canonical"]').href;
+  const artwork = JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent);
+  const manifest = await (await fetch(document.querySelector('link[rel="manifest"]').href)).json();
+  const match = (key, ...values) => {
+    if (!values[0] || new Set(values).size !== 1) problems.push(`Missing or inconsistent ${key}`);
+  };
+  match('URL', canonical, meta('og:url'), artwork.url);
+  match('name', manifest.name, artwork.name, meta('application-name'), meta('og:site_name'));
+  match('title', document.title, meta('og:title'), meta('twitter:title'));
+  match(
+    'description',
+    meta('description'),
+    meta('og:description'),
+    meta('twitter:description'),
+    artwork.description,
+    manifest.description
+  );
+  match('image', artwork.image, meta('og:image'), meta('twitter:image'));
+  match('alt text', meta('og:image:alt'), meta('twitter:image:alt'));
+
+  const image = new URL(artwork.image);
+  match('image host', image.origin, new URL(canonical).origin);
+  const checkSize = async (src, sizes) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    match(src, sizes, `${img.naturalWidth}x${img.naturalHeight}`);
+  };
+  const dimensions = `${meta('og:image:width')}x${meta('og:image:height')}`;
+  match('card dimensions', dimensions, '1200x630');
+  await checkSize(image.pathname + image.search, dimensions);
+  for (const link of document.querySelectorAll(
+    'link[rel$="icon"][type="image/png"],link[rel="apple-touch-icon"]'
+  )) {
+    await checkSize(link.href, link.sizes.value);
+  }
+  for (const icon of manifest.icons) await checkSize(icon.src, icon.sizes);
+  return problems;
+}
+
 /** Opens a page, lets it run and collects its visible state, together with what must never happen. */
 async function visit(query) {
   await browser.open(base + query);
@@ -103,7 +147,7 @@ async function visit(query) {
   const state = await browser.evaluate(async () => {
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     await wait(1200); // the HUD refreshes twice per second
-    const canvas = document.querySelector('canvas');
+    const canvas = document.querySelector('#app-canvas');
     const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d', {
       willReadFrequently: true,
     });
@@ -161,6 +205,30 @@ async function testDrinks() {
       errors.push('The loading screen did not finish');
     if (document.querySelector('#controls :is(.guide, .help, .draw, .reset, .caption, .post)'))
       errors.push('Unexpected controls on the main screen');
+    const logo = document.querySelector('#credits [aria-label="Marco Ludovico Perego"] canvas');
+    if (!logo?.offsetWidth) errors.push('Missing signature');
+    else {
+      // The canvas can be present even if the worker bundle failed to load.
+      const print = new OffscreenCanvas(96, 64).getContext('2d');
+      print.drawImage(logo, 0, 0, 96, 64);
+      const pixels = print.getImageData(0, 0, 96, 64).data;
+      let letters = 0;
+      let highlights = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] < 200) continue;
+        letters++;
+        if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 180) highlights++;
+      }
+      if (letters < 1000 || highlights < 5) errors.push('Missing lettering or gloss');
+    }
+    for (const url of [
+      'https://x.com/mlperego',
+      'https://www.linkedin.com/in/marco-ludovico-perego-36a521230/',
+    ]) {
+      const link = document.querySelector(`#credits a[href="${url}"]`);
+      if (!link || link.offsetWidth < 44 || link.offsetHeight < 44 || !link.ariaLabel)
+        errors.push(`Missing or undersized social link: ${url}`);
+    }
     const sound = document.querySelector('.tools .sound');
     const initial = sound.getAttribute('aria-pressed');
     sound.click();

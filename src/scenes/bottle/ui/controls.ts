@@ -5,6 +5,7 @@ import { PhoneMotion } from '@bottle/physics/phone';
 import { state } from '@bottle/state';
 import { DRINK_NAMES, DRINKS, type DrinkName } from '@scenes/sceneConfig';
 import { capArt, drinkDetails } from './caps';
+import { createCredits } from './credits';
 
 const icon = (path: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
@@ -95,8 +96,7 @@ export function createControls(app: ControlTargets, backend: ThreeWebGPUBackend)
   const { sound, phone } = app;
   const bar = document.createElement('div');
   bar.id = 'controls';
-  bar.innerHTML = `<div class="brand" role="img" aria-label="Cheers!"><div class="wordmark" data-text="Cheers!">Cheers!</div></div>
-    <div class="hint" aria-hidden="true"><span>Drag me!</span>
+  bar.innerHTML = `<div class="hint" aria-hidden="true"><span>Drag me!</span>
       <svg viewBox="0 0 96 53" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M88 4C83 26 59 29 59 17 59 5 83 11 67 31 53 48 30 48 6 36m7-11L5 36l8 13"/>
       </svg>
@@ -124,7 +124,8 @@ export function createControls(app: ControlTargets, backend: ThreeWebGPUBackend)
     dismiss();
     return app.setDrink(name);
   }, notify);
-  bar.append(tools, picker, notice);
+  const credits = createCredits();
+  bar.append(tools, picker, credits.footer, notice);
   if (PhoneMotion.available) {
     tools.append(
       toggle('Shake', 'shake', false, async (on) => {
@@ -160,9 +161,12 @@ export function createControls(app: ControlTargets, backend: ThreeWebGPUBackend)
   };
   if (new URLSearchParams(location.search).has('post')) void showPost();
   return {
+    resize: credits.resize,
+    update: credits.update,
     remove() {
       window.clearTimeout(clearNotice);
       canvas.removeEventListener('pointerdown', dismiss);
+      credits.dispose();
       bar.remove();
     },
   };

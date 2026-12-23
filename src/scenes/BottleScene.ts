@@ -499,6 +499,7 @@ export class BottleScene implements SceneController {
       Math.ceil(viewport.renderHeight * insideScale)
     );
     this.backdrop.resize(viewport.aspect);
+    this.controls?.resize();
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * distance;
     // A little narrower than the screen, which shows less of what is closer to the camera.
     this.physics.setView(halfHeight * viewport.aspect * 0.95, camera.lookAt + halfHeight);
@@ -507,6 +508,7 @@ export class BottleScene implements SceneController {
   update({ dt }: FrameContext): void {
     this.backend.cameraRig.update(dt, this.engine.input);
     if (dt > 0) {
+      this.controls?.update(dt, this.engine.input, this.engine.motion.prefersReducedMotion);
       this.advance(dt);
       for (const pass of this.batch) this.backend.enqueueCompute(pass);
     }

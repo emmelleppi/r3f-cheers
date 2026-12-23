@@ -25,6 +25,7 @@ const random = (low: number, high: number) => low + Math.random() * (high - low)
 /** Every sound is synthesised from the simulation, there are no recordings. */
 export class SoundEngine {
   private readonly output: GainNode;
+  private readonly liquid: GainNode;
   private readonly noise: AudioBuffer;
   private readonly wash: { filter: BiquadFilterNode; gain: GainNode };
   private readonly splash: { filter: BiquadFilterNode; gain: GainNode };
@@ -44,6 +45,8 @@ export class SoundEngine {
     });
     this.output = new GainNode(context, { gain: 0.8 });
     this.output.connect(limiter).connect(destination);
+    this.liquid = new GainNode(context, { gain: 0.1 });
+    this.liquid.connect(this.output);
     this.noise = this.createNoise(3);
     this.wash = this.band(420, 1.6);
     this.splash = this.band(1500, 1.2);
@@ -79,10 +82,10 @@ export class SoundEngine {
     return buffer;
   }
 
-  private loop(buffer: AudioBuffer, filter: BiquadFilterNode): GainNode {
+  private loop(buffer: AudioBuffer, filter: BiquadFilterNode, destination = this.output): GainNode {
     const source = new AudioBufferSourceNode(this.context, { buffer, loop: true });
     const gain = new GainNode(this.context, { gain: 0 });
-    source.connect(filter).connect(gain).connect(this.output);
+    source.connect(filter).connect(gain).connect(destination);
     source.start(0, Math.random() * buffer.duration);
     this.loops.push(source);
     return gain;
@@ -90,11 +93,12 @@ export class SoundEngine {
 
   private band(frequency: number, Q: number) {
     const filter = new BiquadFilterNode(this.context, { type: 'bandpass', frequency, Q });
-    return { filter, gain: this.loop(this.noise, filter) };
+    return { filter, gain: this.loop(this.noise, filter, this.liquid) };
   }
 
   dispose(): void {
     for (const source of this.loops) source.stop();
+    this.liquid.disconnect();
     this.output.disconnect();
   }
 
@@ -118,7 +122,14 @@ export class SoundEngine {
     const note = new OscillatorNode(this.context, { frequency });
     note.frequency.setValueAtTime(frequency, start);
     note.frequency.exponentialRampToValueAtTime(frequency * random(1.2, 1.9), start + length);
-    this.pluck(note, (0.03 + Math.random() ** 2 * 0.24) * strength ** 0.7, start, length, 0.004);
+    this.pluck(
+      note,
+      (0.03 + Math.random() ** 2 * 0.24) * strength ** 0.7,
+      start,
+      length,
+      0.004,
+      this.liquid
+    );
   }
 
   private pluck(
@@ -126,13 +137,14 @@ export class SoundEngine {
     level: number,
     start: number,
     length: number,
-    attack = 0.0008
+    attack = 0.0008,
+    destination = this.output
   ): void {
     const gain = new GainNode(this.context, { gain: 0 });
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(level, start + attack);
     gain.gain.exponentialRampToValueAtTime(1e-4, start + attack + length);
-    source.connect(gain).connect(this.output);
+    source.connect(gain).connect(destination);
     source.start(start);
     source.stop(start + attack + length + 0.02);
   }

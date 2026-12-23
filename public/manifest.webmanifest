@@ -1,13 +1,14 @@
 {
-  "name": "Liquid Bottle",
-  "short_name": "Bottle",
-  "description": "A bottle of beer you can pick up, throw and shake, in WebGPU.",
+  "name": "Cheers!",
+  "short_name": "Cheers!",
+  "description": "Grab, shake and throw six different bottles. Watch the liquid slosh, bubbles rise and foam settle in real time, with sound that follows every move.",
+  "lang": "en",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f4f2ee",
+  "background_color": "#ffce42",
   "theme_color": "#f4f2ee",
   "icons": [
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

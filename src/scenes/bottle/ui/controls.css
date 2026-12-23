@@ -45,25 +45,6 @@
   outline-offset: 4px;
 }
 
-.brand {
-  position: absolute;
-  top: var(--top);
-  left: var(--left);
-  font-size: clamp(42px, 4.7vw, 76px);
-}
-
-.brand .wordmark::after {
-  content: "";
-  position: absolute;
-  width: 55%;
-  height: 0.16em;
-  left: 23%;
-  bottom: -0.09em;
-  border-top: 0.075em solid var(--ink);
-  border-radius: 65%;
-  transform: rotate(-2deg);
-}
-
 .hint {
   position: absolute;
   top: 39%;
@@ -223,9 +204,6 @@
     --bottom: max(18px, env(safe-area-inset-bottom));
     --top: calc(18px + env(safe-area-inset-top));
   }
-  .brand {
-    font-size: clamp(30px, 9vw, 45px);
-  }
   .tool.sound {
     padding: 0;
   }
@@ -253,9 +231,6 @@
   #controls {
     --gap: 4px;
     --pad: 10px;
-  }
-  .brand {
-    font-size: 8.2vw;
   }
 }
 
@@ -286,10 +261,13 @@
   }
 }
 
-.notice:not(:empty) {
+.notice {
   position: absolute;
   top: calc(var(--top) + var(--button) + 16px);
   right: var(--right);
+}
+
+.notice:not(:empty) {
   max-width: 85vw;
   padding: 12px 16px;
   color: var(--cream);

@@ -1,4 +1,4 @@
-# Liquid Bottle
+# Cheers!
 
 Six bottles you can grab, shake and throw, simulated in real time in the browser.
 
@@ -30,6 +30,7 @@ pnpm dev
 
 `pnpm build` type-checks and writes the production build to `dist`. WebGPU is required.
 `pnpm test`, `pnpm golden` and `pnpm smoke:release` check the code, the pixels and the built page.
+`pnpm og:update` uses Chrome with WebGPU to render the six bottles for the social preview and export the PNG icons from `public/favicon.svg`.
 
 | URL parameter | |
 |---|---|

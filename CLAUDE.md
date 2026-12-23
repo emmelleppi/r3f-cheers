@@ -62,6 +62,8 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `physics/phone.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
 | `audio/sound.ts` | Colpi, sciabordio, frizzare, su `engine.audio` |
 | `ui/controls.ts`, `ui/controls.css`, `ui/caps.ts` | Comandi audio e movimento, selettore delle bevande |
+| `ui/credits.ts`, `ui/credits.css`, `ui/LiquidLettering.ts` | Firma reattiva di Marco e link social. Tracciati in `assets/MarcoLudovicoPerego.json` |
+| `ui/signature.worker.ts`, `ui/GlossyPrint.ts` | Rilievo e riflessi di plastica lucida sulla firma, ridisegnati solo quando si deforma |
 | `ui/post.ts`, `ui/post.css` | Pannello di post-processing caricato solo con `?post` |
 | `label/designs.ts`, `label/grog.ts`, `label/slurm.ts` | Le etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
 | `label/label.ts` | Etichetta incollata: canvas → texture, sagoma, davanti e retro |

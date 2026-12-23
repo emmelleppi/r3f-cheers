@@ -1,0 +1,110 @@
+#credits {
+  --signature: clamp(124px, 11vw, 178px);
+  position: absolute;
+  left: var(--left);
+  right: var(--right);
+  bottom: var(--bottom);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.signature {
+  position: relative;
+  width: var(--signature);
+  aspect-ratio: 652 / 391;
+}
+
+/* Preserve the tracing's 52-unit margin for the moving strokes. */
+.signature canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: calc(100% * 756 / 652);
+  height: calc(100% * 495 / 391);
+}
+
+.socials {
+  position: relative;
+  display: flex;
+  gap: var(--gap);
+  align-items: center;
+  height: var(--size);
+}
+
+.socials a {
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: manipulation;
+  color: var(--ink);
+  border: 2.5px solid;
+  border-radius: 50%;
+  width: var(--button);
+  height: var(--button);
+  background: var(--cream);
+  box-shadow: 0 3px 0;
+  transition:
+    background 160ms,
+    transform 160ms,
+    box-shadow 160ms;
+}
+
+.socials svg {
+  width: 18px;
+  fill: currentColor;
+}
+
+.socials a:is(:hover, :focus-visible) {
+  background: var(--sun);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0;
+}
+
+.socials a:active {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+@media (max-width: 880px), (max-height: 570px) {
+  /* The tools can contain one or two buttons, depending on motion support. */
+  #controls {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    padding: var(--top) var(--right) 0 var(--left);
+    gap: calc(var(--gap) + 10px);
+  }
+  #controls .tools {
+    position: static;
+  }
+  #credits {
+    --signature: clamp(86px, 29vw, 126px);
+    position: static;
+    flex: 1;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  /* Soften the busy corner of the print without outlining the letters. */
+  .signature::before {
+    content: "";
+    position: absolute;
+    inset: -65% -45%;
+    background: radial-gradient(ellipse, #fffdfaab 0%, #fffdfa75 33%, transparent 70%);
+  }
+  .socials {
+    height: auto;
+  }
+}
+
+@media (max-height: 570px) and (orientation: landscape) {
+  #credits {
+    --signature: clamp(78px, 17vw, 112px);
+  }
+  .socials {
+    position: absolute;
+    bottom: var(--bottom);
+    right: var(--right);
+  }
+}
