@@ -31,8 +31,8 @@ r3f-cheers.netlify.app); la build è configurata in `netlify.toml`.
   R lamina, G vernice, R+G iridescenza, B rilievo. La texture delle finiture è lineare a metà risoluzione.
 - Vino: opaco, lo sfondo non deve passare, e niente condensa (un rosso non si serve freddo). `body` in `sceneConfig.ts` è il colore
   proprio del liquido, per quelli densi o torbidi: somma luce a ogni passo, quasi gratis.
-- Caricamento: in `index.html`, con le cinque sagome alternative inserite da Vite a partire da `profile.ts`. Se cambiano camera o
-  profilo va riallineata (`--cm`, `top`). Una nuova bevanda vuole i suoi colori anche lì.
+- Caricamento: mascotte SVG in `index.html`, animazioni e logo in `src/styles/intro.css`, avanzamento in `src/main.ts`.
+  Ogni bevanda ha il proprio tappo illustrato e il nome per il selettore in `ui/caps.ts`.
 - Suoni sintetizzati, nessun file audio.
 - Sfondo colorato fisso allo schermo: mette in evidenza la rifrazione.
 
@@ -61,7 +61,7 @@ In sviluppo `window.engine` e `window.bottle`: `engine.stopLoop()` e poi `engine
 | `physics/pointer.ts` | Dito o mouse: prendere, doppio tocco, disegnare sulla condensa |
 | `physics/phone.ts` | Sensori del telefono → gravità. iPhone ha i segni invertiti: il segno si ricava dai primi campioni |
 | `audio/sound.ts` | Colpi, sciabordio, frizzare, su `engine.audio` |
-| `ui/controls.ts` | Pulsanti in basso |
+| `ui/controls.ts`, `ui/controls.css`, `ui/caps.ts` | Comandi, guida e selettore delle bevande |
 | `label/designs.ts`, `label/grog.ts`, `label/slurp.ts` | Le etichette: forma, font, disegno (unità 0.1 mm, origine al centro, y in basso) |
 | `label/label.ts` | Etichetta incollata: canvas → texture, sagoma, davanti e retro |
 | `label/pen.ts`, `label/fonts.ts` | Disegno, inchiostri e finiture, font scaricati da noi |

@@ -8,6 +8,7 @@ async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('app-canvas') as HTMLCanvasElement | null;
   if (!canvas) throw new Error('[main] Missing #app-canvas element.');
   const preloader = document.getElementById('preloader');
+  const percent = preloader?.querySelector('.meter span');
 
   const backend = new ThreeWebGPUBackend();
   const engine = new Engine({
@@ -18,8 +19,20 @@ async function bootstrap(): Promise<void> {
   });
   const scene = new BottleScene(engine, backend);
 
+  // The engine gives downloads 85% of the progress. Here most of the wait is GPU
+  // warmup, especially the last few tasks that compile the ray and screen shaders.
+  const assets = 0.85;
   engine.onLoadProgress.add((progress) => {
-    preloader?.style.setProperty('--progress', progress.toFixed(3));
+    if (preloader?.dataset.state !== 'loading') return;
+    const fraction =
+      progress < assets
+        ? (0.35 * progress) / assets
+        : 1 - 0.65 * Math.sqrt((1 - progress) / (1 - assets));
+    const value = Math.round(fraction * 100);
+    if (preloader.getAttribute('aria-valuenow') === String(value)) return;
+    preloader.style.setProperty('--progress', fraction.toFixed(3));
+    preloader.setAttribute('aria-valuenow', String(value));
+    if (percent) percent.textContent = `${value}%`;
   });
   engine.onReady.add(() => {
     preloader?.setAttribute('data-state', 'ready');

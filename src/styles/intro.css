@@ -1,0 +1,196 @@
+@font-face {
+  font-family: Shrikhand;
+  src: url("@fontsource/shrikhand/files/shrikhand-latin-400-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+:root {
+  --ink: #201e36;
+  --cream: #fffae9;
+  --sun: #ffce42;
+}
+
+.wordmark {
+  position: relative;
+  isolation: isolate;
+  inline-size: max-content;
+  color: var(--cream);
+  font:
+    400 1em / 1 Shrikhand,
+    Georgia,
+    serif;
+  letter-spacing: -0.026em;
+  transform: rotate(-7deg);
+  user-select: none;
+}
+
+.wordmark::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: var(--ink);
+  -webkit-text-stroke: 0.095em var(--ink);
+  text-shadow: 0 0.08em var(--ink);
+}
+
+#preloader {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--sun);
+  transition:
+    transform 0.55s cubic-bezier(0.7, 0, 0.2, 1) 90ms,
+    visibility 0s 0.65s;
+}
+
+#preloader::after {
+  content: "";
+  position: absolute;
+  inset: 99% 0 -9%;
+  background: var(--sun);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+#preloader[data-state="ready"] {
+  transform: translateY(-111%);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+#preloader[data-state="ready"] * {
+  animation-play-state: paused;
+}
+
+.intro {
+  display: grid;
+  justify-items: center;
+  font-size: min(12vw, 14vh, 118px);
+}
+
+.runner {
+  width: 2.85em;
+  margin-bottom: 0.19em;
+}
+
+.intro .wordmark {
+  animation: stamp 0.28s cubic-bezier(0.23, 1.65, 0.55, 1) backwards;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-12deg) scale(0.8);
+  }
+}
+
+.stride {
+  transform-origin: 148px 128px;
+  animation: bounce 0.22s ease-in-out infinite alternate;
+}
+
+.step-back,
+.step-front {
+  transform-origin: 150px 135px;
+  animation: kick 0.44s ease-in-out infinite alternate;
+}
+
+.step-back {
+  translate: 10px 0;
+}
+
+.eyes {
+  transform-origin: 163px 71px;
+  animation: blink 2s infinite;
+}
+
+.speed {
+  animation: dash 0.34s ease-out infinite alternate;
+}
+
+@keyframes bounce {
+  to {
+    transform: translateY(-7px) rotate(4deg);
+  }
+}
+
+@keyframes kick {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes blink {
+  0%,
+  42%,
+  51%,
+  100% {
+    transform: scaleY(1);
+  }
+  46% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes dash {
+  to {
+    transform: translateX(-8px);
+  }
+}
+
+.meter {
+  width: 2.85em;
+  display: flex;
+  align-items: center;
+  gap: 0.08em;
+  margin-top: 0.38em;
+}
+
+.meter span {
+  font:
+    900 clamp(14px, 0.17em, 20px) / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  min-width: 4.3ch;
+  text-align: right;
+}
+
+.track {
+  flex: 1;
+  padding: 2px;
+  border: 3px solid var(--ink);
+  background: var(--cream);
+  border-radius: 30px;
+}
+
+.track::before {
+  content: "";
+  display: block;
+  height: clamp(7px, 0.09em, 11px);
+  border-radius: inherit;
+  background: var(--ink);
+  width: calc(100% * var(--progress, 0));
+  transition: width 80ms linear;
+}
+
+@media (max-aspect-ratio: 1 / 1) {
+  .intro {
+    font-size: min(21vw, 13vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #preloader,
+  .track::before {
+    transition: none;
+  }
+  #preloader * {
+    animation: none;
+  }
+}

@@ -155,11 +155,21 @@ async function visit(query) {
 async function testDrinks() {
   const problems = await browser.evaluate(async () => {
     const errors = [];
+    const intro = document.querySelector('#preloader');
+    if (intro.getAttribute('aria-valuenow') !== '100' || getComputedStyle(intro).visibility !== 'hidden')
+      errors.push('The loading screen did not finish');
+    const guide = document.querySelector('.guide');
+    document.querySelector('.help').click();
+    if (!guide.open || !guide.contains(document.activeElement))
+      errors.push('Guide did not receive focus');
+    guide.querySelector('.close').click();
+    if (guide.open) errors.push('Guide did not close');
     const models = () => performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.glb'));
     if (models().length !== 1 || !models()[0].name.endsWith('/bottle.glb')) {
       errors.push('Expected only the beer model at startup');
     }
     const group = document.querySelector('.drinks');
+    if (group.querySelectorAll('button .cap').length !== 6) errors.push('Missing bottle caps');
     const draw = [...document.querySelectorAll('.tools button')].find(
       (b) => b.textContent.trim() === 'Draw'
     );
@@ -184,8 +194,13 @@ async function testDrinks() {
         errors.push(`Failed to switch to ${name}`);
       if (draw.offsetWidth > 0 !== cold || draw.getAttribute('aria-pressed') !== 'false')
         errors.push(`Incorrect Draw state on ${name}`);
+      if (
+        document.querySelector('.caption strong').textContent !== button.getAttribute('aria-description')
+      )
+        errors.push(`Incorrect caption on ${name}`);
     }
     if (models().length !== 6) errors.push('Expected one download per model');
+    if (intro.getAttribute('aria-valuenow') !== '100') errors.push('Model changes restarted the loader');
     return errors;
   });
   return [...problems, ...browser.errors];

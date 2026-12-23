@@ -5,134 +5,88 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#f4f2ee" />
-
-    <title>Liquid Bottle — Marco Ludovico Perego</title>
-    <meta
-      name="description"
-      content="A bottle of beer you can pick up, throw and shake: real-time liquid, glass and condensation in WebGPU."
-    />
+    <title>Cheers! — Liquid Bottle by Marco Ludovico Perego</title>
+    <meta name="description" content="Pick a bottle, give it a shake and watch the liquid move. A collection of six interactive drinks in WebGPU." />
     <meta name="author" content="Marco Ludovico Perego" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://cheers.emmelleppi.me/" />
-
-    <!-- Icons & PWA -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Liquid Bottle — Marco Ludovico Perego" />
-    <meta property="og:description" content="A bottle of beer you can pick up, throw and shake, in WebGPU." />
+    <meta property="og:title" content="Cheers! — Liquid Bottle by Marco Ludovico Perego" />
+    <meta property="og:description" content="Six bottles you can pick up, throw and shake, in WebGPU." />
     <meta property="og:url" content="https://cheers.emmelleppi.me/" />
     <meta property="og:image" content="https://cheers.emmelleppi.me/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A cold bottle of beer covered in condensation" />
-
-    <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Liquid Bottle — Marco Ludovico Perego" />
-    <meta name="twitter:description" content="A bottle of beer you can pick up, throw and shake, in WebGPU." />
+    <meta name="twitter:title" content="Cheers! — Liquid Bottle by Marco Ludovico Perego" />
+    <meta name="twitter:description" content="Six bottles you can pick up, throw and shake, in WebGPU." />
     <meta name="twitter:image" content="https://cheers.emmelleppi.me/og-image.png" />
 
     <link rel="preload" href="/bg.jpg" as="image" crossorigin />
-
-    <!-- Inlined so it shows before anything else has loaded. The bottle has the outline of the real
-         one (assets/bottle/profile.ts), at the same place and size: one turns into the other. -->
-    <style>
-      #preloader {
-        --glass: #bfe3cc; --liquid: #eba32c; --deep: #d98a17; --foam: #fff3d6; --cap: #e0aa25; --head: 1.5;
-        position: fixed; inset: 0; z-index: 50; container-type: size; overflow: hidden; background: #f4f2ee; transition: opacity 0.7s 0.1s, visibility 0.8s; }
-      #preloader[data-drink='cola'] { --glass: #d5e8dc; --liquid: #54210f; --deep: #3d150a; --foam: #dfbd90; --cap: #cf3226; --head: 1; }
-      #preloader[data-drink='water'] { --glass: #d3e9f0; --liquid: #a5d8ea; --deep: #86c6de; --foam: #eefafd; --cap: #3f86c4; --head: 0.15; }
-      #preloader[data-drink='wine'] { --glass: #a4b780; --liquid: #74102a; --deep: #580a1f; --foam: #8f2340; --cap: #c38c53; --head: 0.15; }
-      #preloader[data-drink='grog'] { --glass: #ddd6ae; --liquid: #5f6f18; --deep: #46530f; --foam: #b9b974; --cap: #a4562a; --head: 0.8; }
-      #preloader[data-drink='slurp'] { --glass: #d3f0d3; --liquid: #6fe61e; --deep: #2fae10; --foam: #b4ff52; --cap: #7b2fd6; --head: 0.5; }
-      #preloader[data-state='ready'] { opacity: 0; visibility: hidden; pointer-events: none; }
-      /* 1 --cm is one centimetre of the scene, seen by its camera. */
-      .pour { --cm: min(3.16cqh, 5.58cqw); position: absolute; left: 50%; top: calc(50% - 9.35 * var(--cm)); width: calc(6.2 * var(--cm)); height: calc(20.9 * var(--cm)); translate: -50% 0; transform-origin: 50% 100%; animation: arrive 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
-      .pour__shadow { position: absolute; left: -6%; right: -30%; bottom: calc(-0.35 * var(--cm)); height: calc(1 * var(--cm)); border-radius: 50%; background: #2b2a3018; }
-      .pour__bottle { position: absolute; inset: 0; background: var(--glass); -webkit-mask: var(--shape) 0 0 / 100% 100% no-repeat; mask: var(--shape) 0 0 / 100% 100% no-repeat;
-        --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 62 209'%3E%3Cpath d='M55.6 209.1L58.4 208.2L60.4 205.8L61.3 202.7L61.5 199.5L61.6 196.4L61.4 193.5L60.6 190.6L60.6 187.7L60.6 184.7L60.6 181.9L60.6 178.7L60.6 175.6L60.6 172.3L60.6 169.5L60.6 166.6L60.6 163.7L60.6 160.9L60.6 157.6L60.6 154.5L60.6 151.4L60.6 148.1L60.6 145.2L60.6 142.4L60.6 139.5L60.6 136.7L60.6 133.5L60.6 130.4L60.6 127.2L60.6 124.2L60.6 121.3L60.7 118.5L61.6 115.8L61.6 112.6L61.4 109.7L61.2 106.4L60.9 103.5L60.4 100.7L59.9 97.8L59.3 94.9L58.6 92.1L57.7 89.3L56.8 86.6L55.9 83.8L54.9 81.1L53.8 78.3L52.6 75.6L51.5 72.9L50.5 70.1L49.6 67.3L48.7 64.4L48 61.5L47.3 58.6L46.8 55.8L46.3 52.9L45.9 49.9L45.5 47L45.2 44.1L44.9 41.2L44.7 38.3L44.5 35.4L44.4 32.5L44.2 29.4L44.1 26.2L44 23.4L44 20.5L44.2 17.5L46.2 15.1L46.3 12.1L44.8 9.5L44.2 6.6L45.2 4L44.6 1L43.9 0.4L43.4 0.2L43 0L19 0L18.6 0.2L18.1 0.4L17.4 1L16.8 4L17.8 6.6L17.2 9.5L15.7 12.1L15.8 15.1L17.8 17.5L18 20.5L18 23.4L17.9 26.2L17.8 29.4L17.6 32.5L17.5 35.4L17.3 38.3L17.1 41.2L16.8 44.1L16.5 47L16.1 49.9L15.7 52.9L15.2 55.8L14.7 58.6L14 61.5L13.3 64.4L12.4 67.3L11.5 70.1L10.5 72.9L9.4 75.6L8.2 78.3L7.1 81.1L6.1 83.8L5.2 86.6L4.3 89.3L3.4 92.1L2.7 94.9L2.1 97.8L1.6 100.7L1.1 103.5L0.8 106.4L0.6 109.7L0.4 112.6L0.4 115.8L1.3 118.5L1.4 121.3L1.4 124.2L1.4 127.2L1.4 130.4L1.4 133.5L1.4 136.7L1.4 139.5L1.4 142.4L1.4 145.2L1.4 148.1L1.4 151.4L1.4 154.5L1.4 157.6L1.4 160.9L1.4 163.7L1.4 166.6L1.4 169.5L1.4 172.3L1.4 175.6L1.4 178.7L1.4 181.9L1.4 184.7L1.4 187.7L1.4 190.6L0.6 193.5L0.4 196.4L0.5 199.5L0.7 202.7L1.6 205.8L3.6 208.2L6.4 209.1Z'/%3E%3C/svg%3E"); }
-      /* bottle-outlines */
-      .pour__fill { position: absolute; inset: 0; translate: 0 calc((20.9 - var(--level, 11.9) * var(--progress, 0)) * var(--cm)); transition: translate 0.5s cubic-bezier(0.3, 0, 0.3, 1); }
-      .pour__foam, .pour__liquid { position: absolute; left: 0; width: 200%; height: 100%; will-change: transform; }
-      .pour__foam { top: calc(-1 * var(--head) * var(--cm)); background: var(--foam); --wave: calc(3.1 * var(--cm)); animation: drift 2.6s linear infinite reverse; }
-      .pour__liquid { top: 0; background: linear-gradient(var(--liquid), var(--deep) 75%); --wave: calc(6.2 * var(--cm)); animation: drift 1.7s linear infinite; }
-      .pour__foam, .pour__liquid { --crest: calc(0.5 * var(--cm)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 10' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 5Q10 -2 20 5T40 5V10H0Z'/%3E%3C/svg%3E") 0 0 / var(--wave) var(--crest) repeat-x, linear-gradient(#000 0 0) 0 calc(var(--crest) - 1px) / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 10' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 5Q10 -2 20 5T40 5V10H0Z'/%3E%3C/svg%3E") 0 0 / var(--wave) var(--crest) repeat-x, linear-gradient(#000 0 0) 0 calc(var(--crest) - 1px) / 100% 100% no-repeat; }
-      .pour__bubble { position: absolute; bottom: 42%; width: calc(0.3 * var(--cm)); aspect-ratio: 1; border-radius: 50%; background: #ffffff80; will-change: transform; animation: rise 1.6s linear infinite; }
-      #preloader[data-drink='wine'] .pour__bubble { display: none; }
-      .pour__shine { position: absolute; left: 17%; top: 0; bottom: 5%; width: 8%; background: #ffffff59; }
-      .pour__cap { position: absolute; left: 50%; top: calc(-0.28 * var(--cm)); width: calc(3.5 * var(--cm)); height: calc(1.3 * var(--cm)); translate: -50% 0; background: linear-gradient(90deg, #0000 22%, #ffffff66 22% 32%, #0000 32%) var(--cap); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 26'%3E%3Cpath d='M12 0H58Q65 0 66 9L70 21Q67.5 27 65 22T60 21Q57.5 27 55 22T50 21Q47.5 27 45 22T40 21Q37.5 27 35 22T30 21Q27.5 27 25 22T20 21Q17.5 27 15 22T10 21Q7.5 27 5 22T0 21L4 9Q5 0 12 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 26'%3E%3Cpath d='M12 0H58Q65 0 66 9L70 21Q67.5 27 65 22T60 21Q57.5 27 55 22T50 21Q47.5 27 45 22T40 21Q37.5 27 35 22T30 21Q27.5 27 25 22T20 21Q17.5 27 15 22T10 21Q7.5 27 5 22T0 21L4 9Q5 0 12 0Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
-      @property --count { syntax: '<integer>'; inherits: true; initial-value: 0; }
-      .pour__label { --count: calc(100 * var(--progress, 0)); --paper: #052e26; --rule: #f7b948; transition: --count 0.5s ease-out; position: absolute; left: 50%; bottom: calc(2.77 * var(--cm)); width: calc(4.3 * var(--cm)); height: calc(5.36 * var(--cm)); translate: -50% 0; display: grid; place-content: center; border-radius: 50% 50% 5% 5% / 42% 42% 4% 4%; background: var(--paper); box-shadow: inset 0 0 0 calc(0.1 * var(--cm)) var(--paper), inset 0 0 0 calc(0.16 * var(--cm)) var(--rule); color: #fff2cb; font: 800 calc(1.55 * var(--cm)) / 1 ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
-      #preloader[data-drink='cola'] .pour__label { --paper: #dc203b; --rule: #fff6df; height: calc(4.8 * var(--cm)); bottom: calc(3.05 * var(--cm)); border-radius: 50%; background: linear-gradient(170deg, transparent 33%, #501032 33% 67%, transparent 67%) var(--paper); }
-      #preloader[data-drink='water'] .pour__label { border-radius: 8%; background: linear-gradient(#ddfbfa 22%, #3fc6db 22% 30%, #1651b9 30% 36%, #07318b 36%); box-shadow: none; color: #fff6df; }
-      #preloader[data-drink='wine'] .pour__label { --paper: #1c1724; --rule: #e38a58; width: calc(4 * var(--cm)); height: calc(5.62 * var(--cm)); bottom: calc(2.64 * var(--cm)); border-radius: 2%; color: #faeee0; }
-      .blob { position: absolute; width: var(--d); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; animation: pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
-      @keyframes pop { from { transform: scale(0); } }
-      .pour__label::after { counter-reset: count var(--count); content: counter(count); }
-      #preloader[data-drink='grog'] .pour__label { --paper: #9cbdd3; --rule: #11132a; width: calc(4.45 * var(--cm)); height: calc(5.48 * var(--cm)); bottom: calc(2.71 * var(--cm)); border-radius: 2%; color: #121862; font-family: monospace; text-shadow: .06em .06em #ffdc36, .12em .12em #d83c73; }
-      #preloader[data-drink='slurp'] .pour__label { --paper: #0085fc; width: calc(4.5 * var(--cm)); height: calc(4.74 * var(--cm)); bottom: calc(3.08 * var(--cm)); border-radius: 12%; box-shadow: none; color: #ff84c3; }
-      #preloader[data-drink='slurp'] .pour__label::before { content: ''; position: absolute; inset: 14% 10%; background: #dbed37; border-radius: 40% 60% 48% 52%; rotate: -18deg; box-shadow: .09em .08em #063467; }
-      #preloader[data-drink='slurp'] .pour__label::after { rotate: -9deg; paint-order: stroke fill; -webkit-text-stroke: .09em #210e32; }
-      #preloader[data-drink='cola'] .pour { --level: 12.4; }
-      #preloader[data-drink='water'] .pour { --level: 12.6; }
-      #preloader[data-drink='wine'] .pour { --level: 14.5; }
-      #preloader[data-drink='grog'] .pour { --level: 11.5; }
-      #preloader:is([data-drink='water'],[data-drink='wine'],[data-drink='grog'],[data-drink='slurp']) .pour__cap { mask: none; border-radius: 12%; }
-      #preloader[data-drink='water'] .pour__cap { width: calc(2.64 * var(--cm)); height: calc(1.72 * var(--cm)); }
-      #preloader[data-drink='wine'] .pour__cap { top: calc(-.95 * var(--cm)); width: calc(1.76 * var(--cm)); height: calc(3.19 * var(--cm)); background: linear-gradient(var(--cap) 30%, #80703e 30%); }
-      #preloader[data-drink='grog'] .pour__cap { top: calc(3.17 * var(--cm)); width: calc(3.1 * var(--cm)); height: calc(1.85 * var(--cm)); background: #b98248; }
-      #preloader:is([data-drink='water'],[data-drink='slurp']) .pour__cap { background: repeating-linear-gradient(90deg, #0001 0 2%, transparent 2% 5%) var(--cap); }
-      #preloader[data-drink='slurp'] .pour__cap { top: calc(1.69 * var(--cm)); width: calc(4.15 * var(--cm)); height: calc(2.13 * var(--cm)); }
-      @keyframes arrive { from { transform: translateY(6%) scale(0.92, 0.88); opacity: 0; } }
-      @keyframes drift { to { transform: translateX(-50%); } }
-      @keyframes rise { from { transform: translateY(calc(6 * var(--cm))) scale(0.5); } to { transform: translateY(0); opacity: 0; } }
-      @media (prefers-reduced-motion: reduce) { .pour, .pour *, .blob { animation: none !important; } .pour__bubble { display: none; } }
-    </style>
+    <link rel="preload" href="/node_modules/@fontsource/shrikhand/files/shrikhand-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/styles/intro.css" />
   </head>
   <body>
     <canvas id="app-canvas" aria-hidden="true" tabindex="-1"></canvas>
-
-    <div id="preloader" data-state="loading" role="status">
-      <script>
-        // Same bottle as the scene that is about to appear.
-        document.getElementById('preloader').dataset.drink = new URLSearchParams(location.search).get('drink') || 'beer';
-      </script>
-      <i class="blob" style="left: 12%; top: 14%; --d: 34cqmin; background: #bfe3cf; animation-delay: 0.05s"></i>
-      <i class="blob" style="left: 86%; top: 20%; --d: 46cqmin; background: #bdd3f3; animation-delay: 0.12s"></i>
-      <i class="blob" style="left: 80%; top: 52%; --d: 13cqmin; background: #f6c9c1; animation-delay: 0.2s"></i>
-      <i class="blob" style="left: 10%; top: 60%; --d: 22cqmin; background: #d9caef; animation-delay: 0.16s"></i>
-      <i class="blob" style="left: 93%; top: 80%; --d: 30cqmin; background: #f8dcb0; animation-delay: 0.24s"></i>
-      <i class="blob" style="left: 24%; top: 88%; --d: 16cqmin; background: #bdd3f3; animation-delay: 0.28s"></i>
-      <i class="blob" style="left: 30%; top: 36%; --d: 7cqmin; background: #f6c9c1; animation-delay: 0.3s"></i>
-      <i class="blob" style="left: 66%; top: 8%; --d: 8cqmin; background: #f8dcb0; animation-delay: 0.32s"></i>
-      <i class="blob" style="left: 69%; top: 91%; --d: 6cqmin; background: #bfe3cf; animation-delay: 0.34s"></i>
-      <div class="pour" role="img" aria-label="Loading">
-        <div class="pour__shadow"></div>
-        <div class="pour__bottle">
-          <div class="pour__fill">
-            <div class="pour__foam"></div>
-            <div class="pour__liquid"></div>
-          </div>
-          <div class="pour__bubbles">
-            <i class="pour__bubble" style="left: 14%; animation-delay: -0.2s; animation-duration: 1.7s"></i>
-            <i class="pour__bubble" style="left: 27%; animation-delay: -1.1s; animation-duration: 1.4s"></i>
-            <i class="pour__bubble" style="left: 39%; animation-delay: -0.6s; animation-duration: 2s"></i>
-            <i class="pour__bubble" style="left: 52%; animation-delay: -1.5s; animation-duration: 1.5s"></i>
-            <i class="pour__bubble" style="left: 66%; animation-delay: -0.4s; animation-duration: 1.8s"></i>
-            <i class="pour__bubble" style="left: 78%; animation-delay: -1s; animation-duration: 1.3s"></i>
-            <i class="pour__bubble" style="left: 88%; animation-delay: -0.1s; animation-duration: 2.1s"></i>
-          </div>
-          <div class="pour__shine"></div>
-        </div>
-        <div class="pour__cap"></div>
-        <div class="pour__label"></div>
+    <div id="preloader" data-state="loading" role="progressbar" aria-label="Loading Cheers!" aria-valuenow="0">
+      <div class="intro" aria-hidden="true">
+        <svg class="runner" viewBox="0 0 300 210" fill="var(--cream)" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="151" cy="197" rx="77" ry="5" fill="currentColor" stroke="none"/>
+          <g class="speed">
+            <path d="M37 68h24m-44 17h57m-25 16h13M25 101h9m229 55h15m-22 14h30" stroke-width="3"/>
+            <path d="M239 30q0 17 14 19-14 3-14 19-3-16-16-19 14-2 16-19ZM62 15q1 11 11 13-10 2-11 13-2-11-11-13 9-2 11-13Z" stroke-width="3"/>
+          </g>
+          <g class="step-back">
+            <path d="M138 131q-18 49-58 28" fill="none" stroke-width="12"/>
+            <path d="M88 150q9-2 8 8l-9 13q-4 5-12-3l-17-10 13-21Z"/>
+            <path d="M64 134q25 4 17 16l-8 13q-2 26-21 22-11-3-6-17Z" fill="#ff5440"/>
+            <path d="M70 168l-9-5m12-2-9-5" stroke-width="3"/>
+            <path d="M65 131q5 1 4 5l-20 45q-9-1-6-10l16-37q1-4 6-3Z"/>
+          </g>
+          <g class="step-front">
+            <path d="M164 131q27-6 39 28" fill="none" stroke-width="12"/>
+            <path d="M188 155q-4-6 3-9l16-6q6-1 7 6l5 13-25 9Z"/>
+            <path d="M192 160l24-10q9-22 24-16 13 5 9 23l-45 24Z" fill="#ff5440"/>
+            <path d="M218 144l8 6m-2-12 8 6" stroke-width="3"/>
+            <path d="M200 177l49-25q8 8-2 13l-39 19q-6 3-8-7Z"/>
+          </g>
+          <g class="stride">
+            <path d="M187 95q36 42 57 3" fill="none" stroke-width="12"/>
+            <path d="M228 96q-13-15-3-19l9 1q-2-14 6-14 8 0 9 13 18-3 15 9 5 6-1 12 1 10-12 10l-18-6Z"/>
+            <path d="M249 77q-13 3-7 12m20-5-9 2m10 10-9-1" fill="none" stroke-width="3"/>
+            <rect x="223" y="98" width="31" height="10" rx="5" transform="rotate(25 238 103)"/>
+            <!-- The crimped skirt of a crown cap, seen from the side. -->
+            <g transform="rotate(-11 147 83)">
+              <path fill="#bc302b" d="M109 26Q85 26 85 40 71 42 74 57 60 65 67 77 57 88 68 99 64 113 79 118 80 133 96 132 102 147 119 141L158 144V25Z"/>
+              <path d="M84 40h29M74 57h22M67 77h24M68 99h23m-12 19h26m-9 14h22" stroke-width="3"/>
+              <path fill="#ff5341" d="M140 21Q150 10 162 21 176 16 183 30 198 30 200 44 215 50 211 64 224 74 215 87 223 99 210 109 211 125 196 128 191 143 175 140 164 152 151 144 137 153 126 141 110 144 105 130 90 126 91 111 78 102 85 88 75 76 87 65 83 51 98 44 99 29 115 30 124 16 140 21Z"/>
+              <circle cx="150" cy="82" r="52" fill="#fff3cd"/>
+              <path d="M114 65q3-13 15-16m49-7 6 5" fill="none" stroke="#fff" stroke-width="5"/>
+              <g fill="currentColor" stroke="none">
+                <path class="eyes" d="M143 72q2-18 9-15 5 2 4 10l-6 3 6 1q-1 13-8 12-6 0-5-11Zm27-1q2-17 8-14 5 2 4 10l-5 3 5 1q-1 12-7 12t-5-12Z"/>
+                <path d="M128 88q29 17 53 0-3 30-28 29-19-2-25-29Z"/>
+              </g>
+              <path d="M124 92q1-6 8-7m45 1q6 0 7 6" fill="none" stroke-width="3"/>
+              <path d="M142 109q6-8 13-4 10-4 14 3-14 13-27 1Z" fill="#ff6959" stroke="none"/>
+              <path d="M115 82l3-6m3 6 3-6" stroke="#ff6959" stroke-width="3"/>
+            </g>
+            <path d="M105 95q-55-4-60 27" fill="none" stroke-width="12"/>
+            <g transform="translate(-12 0)">
+              <path d="M47 120q-15 8-9 21 3 9 14 8 6 6 13-1 11 1 11-10 13-10-6-19Z"/>
+              <path d="M52 149l-2-10m15 9-3-10m14 0-8-5" stroke-width="3"/>
+              <rect x="43" y="112" width="31" height="10" rx="5" transform="rotate(12 58 117)"/>
+            </g>
+          </g>
+        </svg>
+        <div class="wordmark" data-text="Cheers!">Cheers!</div>
+        <div class="meter"><div class="track"></div><span>0%</span></div>
       </div>
     </div>
-
     <noscript>
       <div class="engine-fallback" role="alert">
         <div class="engine-fallback__card">
@@ -141,7 +95,6 @@
         </div>
       </div>
     </noscript>
-
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
