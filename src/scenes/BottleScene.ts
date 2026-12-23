@@ -551,9 +551,14 @@ export class BottleScene implements SceneController {
       this.puddle.prepare(this.bottle, stages.puddle.elapsed);
       this.add(stages.puddle);
     }
-    if (stages.caustics.isDue(tick, dt)) {
-      this.caustics.prepare(this.bottle);
-      this.add(stages.caustics);
+    if (stages.caustics.enabled) {
+      this.caustics.follow(this.bottle);
+      const reset = stages.caustics.dirty;
+      // The debug panel can change the label or absorption even at rest.
+      const still = rest.asleep && !this.engine.settings.debug;
+      if (stages.caustics.isDue(tick, dt) && this.caustics.prepare(this.bottle, still, reset)) {
+        this.add(stages.caustics);
+      }
     }
     if (stages.probe.isDue(tick, dt) && !rest.asleep) this.add(stages.probe);
 
